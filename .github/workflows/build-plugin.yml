@@ -1,0 +1,92 @@
+name: Build Plugin Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: GitHub Release tag
+        required: true
+        default: v2026.12.22.2
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and package miot plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          npm ci
+          npm ci --prefix frontend
+
+      - name: Build plugin
+        run: |
+          set -euo pipefail
+          npm run build
+          npm run validate
+          npx tsc --noEmit
+          npm run typecheck --prefix frontend
+
+      - name: Verify package
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/miot.jsplugin.zip
+          (cd dist && sha256sum miot.jsplugin.zip > SHA256SUMS.txt)
+          python3 - <<'PY'
+          import hashlib, json, zipfile
+          z = zipfile.ZipFile('dist/miot.jsplugin.zip')
+          manifest = json.loads(z.read('plugin.json'))
+          entry = manifest['main']
+          assert entry in z.namelist(), f'missing entry {entry}'
+          entry_hash = hashlib.sha256(z.read(entry)).hexdigest()
+          assert entry_hash == manifest['entryHash'], 'entryHash mismatch'
+          print('version:', manifest['version'])
+          print('entry:', entry, 'entryHash:', entry_hash)
+          print('zipHash:', manifest['zipHash'])
+          print('files:', z.namelist())
+          PY
+          (cd dist && sha256sum miot.jsplugin.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          ls -lh dist/miot.jsplugin.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miot-plugin
+          path: |
+            dist/miot.jsplugin.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/miot.jsplugin.zip dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/miot.jsplugin.zip dist/SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "智能音箱插件 $RELEASE_TAG" \
+              --notes "GitHub Actions 自动构建的智能音箱（MIoT）插件安装包。"
+          fi
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url,assets

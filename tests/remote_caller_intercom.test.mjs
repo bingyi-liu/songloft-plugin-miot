@@ -107,6 +107,8 @@ test('saved custom commands enter and exit intercom, and their switches take eff
 
   enter.enabled = exit.enabled = false;
   assert.equal((await h.voiceCommands('POST', commands)).success, true);
+  await h.intercom.warmup();
+  assert.equal(h.intercom.ownsMessage(h.message('开始家庭对讲')), false); // disabled aliases are not owned
   assert.equal(await h.intercom.handle(h.message('开始家庭对讲')), false);
   assert.equal(await h.intercom.handle(h.message('发信息')), true);
   assert.equal(await h.intercom.handle(h.message('退出对讲')), true);

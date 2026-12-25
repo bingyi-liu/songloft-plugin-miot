@@ -237,7 +237,7 @@ export default function PlaybackSettings(props: any) {
       <SectionCard title="音频格式" icon="audio_file" saveMode="auto">
         <SettingRow
           title="统一转为 MP3"
-          subtitle="部分音箱仅支持 MP3，开启后播放时自动转码"
+          subtitle="部分音箱仅支持 MP3，开启后播放时由服务端转码；按型号单独设置的音源侧格式优先于本开关"
         >
           <SlSwitch
             aria-label="统一转为 MP3"

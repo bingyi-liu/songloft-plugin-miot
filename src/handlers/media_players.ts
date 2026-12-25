@@ -4,6 +4,7 @@ import type { AccountManager } from '../account/manager';
 import type { ConfigManager } from '../config/manager';
 import type { GroupCoordinator } from '../group/coordinator';
 import type { PlaylistManagerMap } from '../player/manager';
+import { normalizePlayMode } from '../player/manager';
 import type { MinaService } from '../service/service';
 import type { DeviceTargetRef } from '../types';
 import { chatBody } from './chat';
@@ -17,6 +18,31 @@ interface Target {
 }
 
 const key = (ref: DeviceTargetRef) => JSON.stringify([ref.account_id, ref.device_id]);
+
+/** 宿主 mediaplayer.QueueSong → PlaylistManager Song（snake_case 字段直接兼容）。 */
+function fromProtocolSong(raw: any): Record<string, any> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = String(raw.title || '').trim();
+  if (!title) return null;
+  return {
+    id: Number(raw.id) || 0,
+    type: String(raw.type || 'remote'),
+    title,
+    artist: String(raw.artist || ''),
+    album: String(raw.album || ''),
+    duration: Number(raw.duration) || 0,
+    file_path: String(raw.file_path || ''),
+    url: String(raw.url || ''),
+    cover_url: String(raw.cover_url || ''),
+    ...(raw.lyric_url ? { lyric_url: String(raw.lyric_url) } : {}),
+    file_size: Number(raw.file_size) || 0,
+    format: String(raw.format || ''),
+    bit_rate: Number(raw.bit_rate) || 0,
+    sample_rate: Number(raw.sample_rate) || 0,
+    is_live: raw.is_live === true,
+    ...(raw.bypass_cache === true ? { bypass_cache: true } : {}),
+  };
+}
 
 export function registerMediaPlayerHandlers(
   router: Router,
@@ -69,8 +95,8 @@ export function registerMediaPlayerHandlers(
         const song = status.state === 'stopped' || status.state === 'idle' ? null : manager?.getCurrentSong();
         const playbackState = status.state === 'playing' || status.state === 'paused' ? status.state : 'idle';
         const volume = status.volume >= 0 && status.volume <= 100 ? status.volume / 100 : null;
-        const capabilities = ['set_volume'];
-        if (manager?.getCurrentSong()) capabilities.push('play', 'pause', 'stop');
+        const capabilities = ['set_volume', 'set_queue'];
+        if (manager?.getCurrentSong()) capabilities.push('play', 'pause', 'stop', 'seek');
         if ((manager?.getSongs().length ?? 0) > 1) capabilities.push('next', 'previous');
         return {
           id, name, type, available: available(target), capabilities,
@@ -112,6 +138,25 @@ export function registerMediaPlayerHandlers(
         return { statusCode: 204, body: '' };
       }
 
+      if (body.action === 'set_queue') {
+        const queue: any = body.queue && typeof body.queue === 'object' ? body.queue : null;
+        const rawSongs = Array.isArray(queue?.songs) ? queue.songs : [];
+        const songs = rawSongs.map(fromProtocolSong).filter((s: any) => s != null);
+        if (songs.length === 0) return jsonResponse({ error: 'empty queue' }, 409);
+        const index = Math.max(0, Math.min(Number(queue.index) || 0, songs.length - 1));
+        const mode = normalizePlayMode(String(queue.play_mode || 'order'), 'order');
+        for (const member of target.members) invalidate(member.account_id, member.device_id);
+        const manager = await players.getOrCreate(account_id, device_id);
+        manager.setAnnounceOnSongChange(false);
+        const started = await manager.playWithSongs(songs as any, index, mode, '投送');
+        if (!started) return jsonResponse({ error: 'device did not accept action' }, 503);
+        for (const member of target.members) {
+          const status = manager.getStatus();
+          updateDeviceStatusCache(member.account_id, member.device_id, { state: status.state, position: status.position });
+        }
+        return { statusCode: 204, body: '' };
+      }
+
       const manager = players.get(account_id, device_id);
       if (!manager?.getCurrentSong() || JSON.stringify(manager.getTargets()) !== JSON.stringify(target.members)) {
         return jsonResponse({ error: 'playback target changed' }, 409);
@@ -142,6 +187,13 @@ export function registerMediaPlayerHandlers(
           manager.setAnnounceOnSongChange(false);
           accepted = await manager.previous();
           break;
+        case 'seek': {
+          const position = Number(body.position);
+          if (!Number.isFinite(position) || position < 0) return jsonResponse({ error: 'invalid position' }, 409);
+          manager.setAnnounceOnSongChange(false);
+          accepted = await manager.replayCurrent(position);
+          break;
+        }
         default:
           return jsonResponse({ error: 'unsupported action' }, 409);
       }

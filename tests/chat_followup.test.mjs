@@ -10,7 +10,7 @@ test('new defaults require triggers; legacy windows migrate and explicit choices
   assert.equal((await manager.getChatConfig()).followup_enabled, false);
   for (const [seconds, enabled] of [[undefined, true], [60, true], [0, false]]) {
     values.set('chat_config_v1', JSON.stringify({ enabled: true, ...(seconds === undefined ? {} : { followup_seconds: seconds }) }));
-    assert.equal((await manager.getChatConfig()).followup_enabled, enabled);
+    assert.equal((await new ConfigManager().getChatConfig()).followup_enabled, enabled);
   }
   await manager.saveChatConfig({ followup_enabled: true, followup_seconds: 90 });
   assert.equal((await new ConfigManager().getChatConfig()).followup_enabled, true);

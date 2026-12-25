@@ -4,6 +4,25 @@ A Songloft plugin for sending music to smart speakers through MIoT. [中文](REA
 
 “MIoT”, “MiHome” and other protocol/product names belong to their respective trademark owners. Names are used only for interoperability and identification; this plugin has no affiliation, authorization or endorsement from those owners.
 
+## Screenshots
+
+| Play | Voice | Schedules |
+| --- | --- | --- |
+| <img src="docs/images/screenshots/play.png" width="220" alt="Play"> | <img src="docs/images/screenshots/voice.png" width="220" alt="Voice settings"> | <img src="docs/images/screenshots/schedule.png" width="220" alt="Schedules"> |
+| **Settings** | **Per-model audio format** | **Device groups** |
+| <img src="docs/images/screenshots/settings.png" width="220" alt="Settings"> | <img src="docs/images/screenshots/audio-format.png" width="220" alt="Audio format per model"> | Settings → Devices → Advanced device compatibility |
+
+## Custom fork additions
+
+This repository is a customized fork of [songloft-org/songloft-plugin-miot](https://github.com/songloft-org/songloft-plugin-miot), maintained by bingyi-liu. Highlights:
+
+- **ReactLynx mobile UI refresh**: four-tab navigation (Play / Voice / Schedules / Settings), anchored device picker capsule, glass cards and 44px touch targets.
+- **Per-model audio format**: configure source-side audio format for each speaker model (inherit / 128k / 320k / FLAC / FLAC 24bit), stored in `device_audio_formats` and passed to the host as `source_quality`. It takes precedence over the global MP3 transcode switch. Path: Settings → Devices → Advanced device compatibility → Audio format by model.
+- **Cast lifecycle**: dedicated cast routes and frontend `startCast({ autoplay })` control, including paused load with songs and autoplay handling.
+- **Voice experience**: collected-playlist preference bonus, voice search source selection and related test coverage.
+
+> Tip: if a speaker stalls for 3–6 seconds with `flac24bit` or high bitrates, set that model to `320k` (source side) or enable MP3 transcoding.
+
 ## Development
 
 ```bash
@@ -15,7 +34,7 @@ npm run validate
 
 ### Lynx frontend
 
-Following the bili plugin, the frontend uses ReactLynx native elements and `@songloft/lynx-plugin-sdk`. It produces `main.lynx.bundle`, `main.web.bundle` and an automatically generated HTML fallback. Song lists, mini/full players and all six settings categories (devices, playback, voice, AI, schedules and toolbox) are retained.
+The frontend uses ReactLynx native elements and `@songloft/lynx-plugin-sdk`. It produces `main.lynx.bundle`, `main.web.bundle` and an automatically generated HTML fallback. Navigation has four primary tabs (Play, Voice, Schedules, Settings); settings are grouped into Devices & Groups, Playback & Compatibility, AI & Memory, and Toolbox & Debug.
 
 Domain state uses standalone `@vue/reactivity`, without Vue components or a DOM renderer. HTTP, status/chat sockets, favorite notifications and back navigation use host bridges; frontend code does not read Tokens. The frontend pins published `@songloft/lynx-plugin-sdk@2.21.0`, uses public apiGet/apiPost/apiPut/apiDelete methods and shares PluginSocket for status/chat connections.
 

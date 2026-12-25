@@ -481,6 +481,7 @@ export default function ScheduleSettings(props: any) {
         </SettingRow>
         <NativeView className="form-body">
           <NativeView
+            visible={!!vm.state.schedules.length}
             className="field-actions"
             style={styleObject('justify-content:space-between')}
           >
@@ -895,7 +896,7 @@ export default function ScheduleSettings(props: any) {
               description="创建任务后可按星期、日期和节假日自动控制音箱。"
             >
               <SlButton
-                variant="tonal"
+                variant="filled"
                 label="新建任务"
                 icon="add"
                 onClick={($event: any) => {

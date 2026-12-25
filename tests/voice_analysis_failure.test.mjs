@@ -398,3 +398,23 @@ for (const [name, chat, active] of [
     assert.deepEqual(f.events, ['chat']);
   });
 }
+
+test('AI unknown for native XiaoAI questions does not interrupt her answer', async t => {
+  const f = fixture(t, { playing: true, chat: { enabled: true, fallback_enabled: false, followup_enabled: false } });
+  const stops = [];
+  f.engine.minaService.stopPlay = async () => { stops.push('stop'); return true; };
+  f.engine.aiAnalyzer.analyze = async () => ({ action: 'unknown', params: {}, confidence: 'low', rawText: '现在几点啦' });
+  await f.dispatcher.dispatch(conversation('现在几点啦'), '现在几点啦', () => true);
+  assert.equal(stops.length, 0, 'native time answer must not be stopped before/after unknown AI analysis');
+});
+
+test('AI actionable result interrupts XiaoAI only right before executing the takeover', async t => {
+  const f = fixture(t);
+  const calls = [];
+  f.engine.minaService.stopPlay = async () => { calls.push('stop'); return true; };
+  f.engine.aiAnalyzer.analyze = async () => ({ action: 'next', params: {}, confidence: 'high', rawText: '下一首' });
+  f.engine.executeAIResult = async () => { calls.push('execute'); return null; };
+  f.engine.configManager.getVoiceCommands = async () => getDefaultVoiceCommands();
+  await f.dispatcher.dispatch(conversation('切一下'), '切一下', () => true);
+  assert.deepEqual(calls, ['stop', 'execute']);
+});

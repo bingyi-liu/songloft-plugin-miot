@@ -1198,6 +1198,58 @@ export function registerPlaylistHandlers(
     }
   });
 
+  // GET /player/active - 列出当前在播/暂停的本地音箱会话（语音点播、投送等），供主程序镜像播放页
+  router.get("/player/active", async (_req: HTTPRequest) => {
+    try {
+      const active: any[] = [];
+      for (const item of playlistManagerMap.listActivePlaybacks()) {
+        const status = item.manager.getStatus();
+        let deviceName = "";
+        try {
+          const devices = await configManager.getDevices(item.account_id);
+          const device = devices.find((d: any) => d.device_id === item.device_id);
+          deviceName = device?.alias || device?.device_name || "";
+        } catch {}
+        active.push({
+          account_id: item.account_id,
+          device_id: item.device_id,
+          device_name: deviceName,
+          song_count: item.manager.getSongs().length,
+          ...status,
+        });
+      }
+      const rank = (state: string) => state === "playing" ? 0 : state === "paused" ? 1 : state === "stopped" ? 2 : 3;
+      active.sort((a, b) => rank(a.state) - rank(b.state));
+      return jsonResponse({ success: true, data: { active } });
+    } catch (e: any) {
+      return jsonResponse({ success: false, error: e.message || String(e) });
+    }
+  });
+
+  // GET /player/queue - 获取某设备当前内存队列（主程序镜像语音播放队列）
+  router.get("/player/queue", async (req: HTTPRequest) => {
+    try {
+      const query = parseQuery(req.query);
+      const { account_id, device_id } = query;
+      if (!account_id || !device_id) {
+        return jsonResponse({ success: false, error: "account_id and device_id are required" });
+      }
+      const manager = playlistManagerMap.get(account_id, device_id);
+      const status = manager?.getStatus();
+      return jsonResponse({
+        success: true,
+        data: {
+          songs: manager ? manager.getSongs() : [],
+          playlist_id: status?.playlist_id ?? 0,
+          playlist_name: status?.playlist_name ?? "",
+          current_index: status?.current_index ?? 0,
+        },
+      });
+    } catch (e: any) {
+      return jsonResponse({ success: false, error: e.message || String(e) });
+    }
+  });
+
   // GET /player/status - 获取播放状态（本地播放状态优先，设备数据用于音量/进度校准）
   router.get("/player/status", async (req: HTTPRequest) => {
     try {

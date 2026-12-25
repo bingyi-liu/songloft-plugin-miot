@@ -240,7 +240,13 @@ export class MinaService {
   }
 
   /** 分组先并发准备型号、歌词与必要的预停，再统一下发；返回值与成员顺序一致。 */
-  async playURLs(targets: DeviceTargetRef[], url: string, song?: string | PlayMetadata, current?: () => boolean): Promise<boolean[]> {
+  async playURLs(
+    targets: DeviceTargetRef[],
+    url: string,
+    song?: string | PlayMetadata,
+    current?: () => boolean,
+    urlForTarget?: (target: DeviceTargetRef) => string,
+  ): Promise<boolean[]> {
     // 分组时主设备登记的元数据同步给其余成员，避免只有一台显示正确曲目。
     let resolved = song;
     if (!resolved && targets.length) {
@@ -253,7 +259,10 @@ export class MinaService {
     // 同一设备只能占位一次，否则第二个占位会等待第一个释放，形成死锁。
     const keys = targets.map(t => this.playbackKey(t.account_id, t.device_id));
     const members = new Map(keys.map((key, index) => [key, targets[index]]));
-    const prepared = await Promise.all(Array.from(members.values(), t => this.preparePlayURL(t.account_id, t.device_id, url, resolved, current)));
+    const prepared = await Promise.all(Array.from(members.values(), t => {
+      const targetUrl = urlForTarget ? urlForTarget(t) : url;
+      return this.preparePlayURL(t.account_id, t.device_id, targetUrl, resolved, current);
+    }));
     const reservations = prepared.flatMap(play => play ? [play.reserve()] : []);
     let pending: Promise<boolean>[];
     try {
@@ -614,6 +623,17 @@ export class MinaService {
       return null;
     }
     return client as MinaHTTPClient;
+  }
+
+  /** 公开的硬件型号查询：按设备型号决定音频格式时使用（失败返回空串）。 */
+  async getHardwareModel(accountId: string, deviceId: string): Promise<string> {
+    const client = this.getClient(accountId);
+    if (!client) return '';
+    try {
+      return await this.getDeviceHardware(client, deviceId);
+    } catch {
+      return '';
+    }
   }
 
   /**

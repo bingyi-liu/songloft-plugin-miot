@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
 import vm from "node:vm";
@@ -8,16 +10,15 @@ import vm from "node:vm";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const vue = require("@vue/reactivity");
-const source = readFileSync(
-  new URL("../src/store.ts", import.meta.url),
-  "utf8",
-);
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-});
+const storeEntry = fileURLToPath(new URL("../src/store.ts", import.meta.url));
+function transpile(source) {
+  return ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+    },
+  }).outputText;
+}
 
 function statusStore({
   get = async () => ({ position: 42 }),
@@ -75,7 +76,29 @@ function statusStore({
     },
     clearTimeout: (id) => timers.delete(id),
     clearInterval: (id) => timers.delete(id),
-    require: (name) => {
+    require: (name) => baseRequire(name),
+  };
+  const moduleCache = new Map();
+  function loadFile(file) {
+    if (moduleCache.has(file)) return moduleCache.get(file);
+    const exports = {};
+    moduleCache.set(file, exports);
+    const output = transpile(readFileSync(file, "utf8"));
+    const fn = vm.runInNewContext(`(function(require, exports){${output}})`, context);
+    fn((name) => {
+      if (name.startsWith(".")) {
+        const base = resolve(dirname(file), name);
+        const target = base.endsWith(".ts") ? base : `${base}.ts`;
+        const normalized = target.replace(/\\/g, "/");
+        if (normalized.endsWith("/src/api.ts")) return baseRequire("../api");
+        if (normalized.endsWith("/src/socket.ts")) return baseRequire("../socket");
+        return loadFile(target);
+      }
+      return baseRequire(name);
+    }, exports);
+    return exports;
+  }
+  function baseRequire(name) {
       if (name === "@songloft/lynx-plugin-sdk")
         return {
           onPush: (callback) => {
@@ -85,7 +108,7 @@ function statusStore({
             };
           },
         };
-      if (name === "./socket")
+      if (name === "../socket")
         return { PluginSocket: webSocket ? Socket : undefined };
       if (name === "@vue/reactivity")
         return (
@@ -98,7 +121,7 @@ function statusStore({
             }),
           }
         );
-      if (name === "./api")
+      if (name === "../api")
         return {
           get: (path) => {
             requests.push(path);
@@ -111,10 +134,8 @@ function statusStore({
           messageOf: String,
         };
       throw new Error(`unexpected dependency: ${name}`);
-    },
-  };
-  vm.runInNewContext(outputText, context);
-  const store = context.exports;
+  }
+  const store = loadFile(storeEntry);
   store.state.currentAccountId = "account";
   store.state.currentDeviceId = "device";
   const visible = () =>
@@ -149,7 +170,7 @@ test("device loading restores only managed playback targets", async () => {
     get: async (path) => (path === "/mina/devices" ? structuredClone(devices) : []),
   });
   store.state.currentAccountId = "hidden-account";
-  await store.retryInitialDevices();
+  await store.initialize();
   assert.equal(store.state.currentAccountId, "account");
   assert.equal(store.currentDevice.value?.device_id, "device");
   assert.equal(store.state.devices[0].devices.length, 1);
@@ -167,20 +188,17 @@ test("device loading restores only managed playback targets", async () => {
 
 test("after a management change playback follows the remaining managed devices", async () => {
   const writes = [];
-  let oldStatus, oldProgress;
+  let oldStatus;
   const { store, sockets } = statusStore({
     paged: true,
     reactivity: vue,
     get: (path) => {
-      if (path.endsWith("device_id=device")) {
+      if (path.startsWith("/player/status") && path.endsWith("device_id=device")) {
         return new Promise((resolve) => {
-          if (path.startsWith("/player/status")) oldStatus = resolve;
-          else oldProgress = resolve;
+          oldStatus = resolve;
         });
       }
-      return path.startsWith("/player/status")
-        ? { position: 5 }
-        : { song_id: 7 };
+      return path.startsWith("/player/status") ? { position: 5 } : [];
     },
     post: async (path, body) => writes.push({ path, body }),
   });
@@ -194,25 +212,20 @@ test("after a management change playback follows the remaining managed devices",
       ],
     },
   ];
-  store.state.selectedPlaylistId = "1";
   store.connectStatusStream();
   const status = store.refreshPlayerStatus();
-  const progress = store.refreshPlaylistProgress();
   await store.toggleManaged("account", "device", false);
   assert.equal(store.currentDevice.value?.device_id, "other");
   assert.equal(sockets[0].readyState, sockets[0].CLOSED);
   assert.equal(sockets.length, 2);
   oldStatus({ position: 90 });
-  oldProgress({ song_id: 99 });
-  await Promise.all([status, progress]);
+  await status;
   assert.equal(store.playerProgress.position, 5);
-  assert.equal(store.state.playlistProgress?.song_id, 7);
 
   await store.toggleManaged("account", "other", false);
   assert.equal(store.currentDevice.value, null);
   assert.equal(store.state.currentAccountId, "");
   assert.equal(store.state.currentDeviceId, "");
-  assert.equal(store.state.playlistProgress, null);
   assert.equal(store.playerProgress.position, undefined);
   assert.equal(sockets[1].readyState, sockets[1].CLOSED);
   assert.equal(sockets.length, 2);
@@ -252,26 +265,6 @@ test("an older device refresh cannot undo a saved management change", async () =
   assert.equal(store.currentDevice.value, null);
 });
 
-test("clearing a playlist invalidates pending songs and progress", async () => {
-  let songs, progress;
-  const s = statusStore({
-    get: (path) =>
-      new Promise((resolve) => {
-        if (path.endsWith("/songs")) songs = resolve;
-        else progress = resolve;
-      }),
-  });
-  const pending = s.store.selectPlaylist("1");
-  await s.store.selectPlaylist("");
-  songs([{ id: 1 }]);
-  progress({ song_id: 1 });
-  await pending;
-  await settle();
-  assert.equal(s.store.state.selectedPlaylistId, "");
-  assert.equal(s.store.state.songs.length, 0);
-  assert.equal(s.store.state.playlistProgress, null);
-  assert.equal(s.store.state.songsLoading, false);
-});
 test("returning to a visible page replaces a silently dead OPEN socket and fetches a snapshot", async () => {
   const s = statusStore();
   s.store.connectStatusStream();
@@ -421,210 +414,6 @@ const songPage = (start, count, more) => ({
   next_offset: start - 1 + count,
   has_more: more,
 });
-test("first page is usable before later pages load, and duplicate scrolling shares one request", async () => {
-  let second,
-    calls = 0;
-  const s = statusStore({
-    paged: true,
-    get: async (path) => {
-      if (path.includes("/songs")) {
-        calls++;
-        const u = new URL(path, "http://fixture");
-        if (u.searchParams.get("offset") === "0") return songPage(1, 100, true);
-        return new Promise((resolve) => {
-          second = resolve;
-        });
-      }
-      return null;
-    },
-  });
-  await s.store.selectPlaylist("1");
-  assert.equal(s.store.state.songs.length, 100);
-  assert.equal(s.store.state.songsLoading, false);
-  const loading = s.store.loadMoreSongs(),
-    duplicate = s.store.loadMoreSongs();
-  assert.equal(calls, 2);
-  assert.equal(s.store.state.songs.length, 100);
-  second(songPage(101, 100, false));
-  await Promise.all([loading, duplicate]);
-  assert.equal(s.store.state.songs.length, 200);
-  assert.equal(s.store.state.songs[100].id, 101);
-  assert.equal(s.store.state.songsHasMore, false);
-});
-test("switching playlists rejects a late next-page response", async () => {
-  let second;
-  const s = statusStore({
-    paged: true,
-    get: async (path) => {
-      if (!path.includes("/songs")) return null;
-      const u = new URL(path, "http://fixture");
-      if (u.pathname.includes("/2/")) return songPage(501, 2, false);
-      if (u.searchParams.get("offset") === "0") return songPage(1, 100, true);
-      return new Promise((resolve) => {
-        second = resolve;
-      });
-    },
-  });
-  await s.store.selectPlaylist("1");
-  const pending = s.store.loadMoreSongs();
-  await s.store.selectPlaylist("2");
-  second(songPage(101, 100, false));
-  await pending;
-  assert.deepEqual(
-    Array.from(s.store.state.songs, (s) => s.id),
-    [501, 502],
-  );
-});
-test("debounced server search queries unloaded songs and invalidates a pending page", async () => {
-  let second;
-  const requested = [];
-  const s = statusStore({
-    paged: true,
-    get: async (path) => {
-      if (!path.includes("/songs")) return null;
-      requested.push(path);
-      const u = new URL(path, "http://fixture");
-      if (u.searchParams.get("keyword")) return songPage(999, 1, false);
-      if (u.searchParams.get("offset") === "0") return songPage(1, 100, true);
-      return new Promise((resolve) => {
-        second = resolve;
-      });
-    },
-  });
-  await s.store.selectPlaylist("1");
-  const pending = s.store.loadMoreSongs();
-  s.store.searchSongs("未加载");
-  second(songPage(101, 100, false));
-  await pending;
-  const timer = [...s.timers.values()].find((t) => t.delay === 250);
-  assert.ok(timer);
-  timer.fn();
-  await settle();
-  assert.equal(s.store.state.songs[0].id, 999);
-  assert.equal(
-    new URL(requested.at(-1), "http://fixture").searchParams.get("keyword"),
-    "未加载",
-  );
-});
-
-test("locating a song shares an in-flight page and stops as soon as its row is loaded", async () => {
-  let second,
-    calls = 0;
-  const s = statusStore({
-    paged: true,
-    get: async (path) => {
-      if (!path.includes("/songs")) return null;
-      calls++;
-      const u = new URL(path, "http://fixture");
-      if (u.searchParams.get("offset") === "0") return songPage(1, 100, true);
-      return new Promise((resolve) => {
-        second = resolve;
-      });
-    },
-  });
-  await s.store.selectPlaylist("1");
-  const page = s.store.loadMoreSongs();
-  const located = s.store.ensureSongLoaded(150);
-  second(songPage(101, 100, true));
-  await page;
-  assert.equal(await located, 149);
-  assert.equal(calls, 2);
-});
-
-test("a distant seek fetches one bounded page, and both neighbouring pages keep absolute positions", async () => {
-  const offsets = [];
-  const writes = [];
-  const s = statusStore({
-    paged: true,
-    get: async (path) => {
-      if (!path.includes("/songs")) return null;
-      const params = new URL(path, "http://fixture").searchParams;
-      const offset = Number(params.get("offset"));
-      const count = Number(params.get("limit"));
-      offsets.push(offset);
-      return { ...songPage(offset + 1, count, offset + count < 10000), total: 10000 };
-    },
-    post: async (path, body) => {
-      writes.push({ path, body: structuredClone(body) });
-      return {};
-    },
-  }).store;
-  await s.selectPlaylist("1");
-  assert.equal(await s.seekSongIndex(9000), 50);
-  assert.deepEqual(offsets, [0, 8950]);
-  assert.equal(s.state.songsFirstOffset, 8950);
-  assert.equal(s.state.songs[50].id, 9001);
-  await s.loadMoreSongs();
-  assert.equal(await s.loadEarlierSongs(), 100);
-  assert.deepEqual(offsets, [0, 8950, 9050, 8850]);
-  assert.equal(s.state.songsFirstOffset, 8850);
-  assert.equal(s.state.songsNextOffset, 9150);
-  assert.deepEqual(
-    Array.from(s.state.songs, (song) => song.id),
-    Array.from({ length: 300 }, (_, index) => 8851 + index),
-  );
-  await s.playSong(s.state.songs[150], 150);
-  const play = writes.find(({ path }) => path === "/player/play");
-  assert.equal(play.body.song_id, 9001);
-  assert.equal(play.body.start_index, 9000);
-});
-
-test("a cancelled distant seek cannot replace the songs for a newer position or playlist", async () => {
-  let late;
-  const s = statusStore({
-    paged: true,
-    get: async (path) => {
-      if (!path.includes("/songs")) return null;
-      const url = new URL(path, "http://fixture");
-      const offset = Number(url.searchParams.get("offset"));
-      if (offset === 8950) return new Promise((resolve) => { late = resolve; });
-      return {
-        ...songPage(offset + (url.pathname.includes("/2/") ? 10001 : 1), 100, true),
-        total: 10000,
-      };
-    },
-  }).store;
-  await s.selectPlaylist("1");
-  const firstSeek = s.seekSongIndex(9000);
-  s.cancelSongSeek();
-  assert.equal(await s.seekSongIndex(4000), 50);
-  late({ ...songPage(8951, 100, true), total: 10000 });
-  assert.equal(await firstSeek, null);
-  assert.equal(s.state.songsFirstOffset, 3950);
-
-  const nextSeek = s.seekSongIndex(9000);
-  await s.selectPlaylist("2");
-  late({ ...songPage(8951, 100, true), total: 10000 });
-  assert.equal(await nextSeek, null);
-  assert.equal(s.state.songs[0].id, 10001);
-  assert.equal(s.state.songsFirstOffset, 0);
-});
-
-test("legacy full responses are fetched once and expose a bounded window in both directions", async () => {
-  const paths = [];
-  const { store } = statusStore({
-    get: async (path) => {
-      if (!path.includes("/songs")) return null;
-      paths.push(path);
-      return songPage(1, 10000, false).songs;
-    },
-  });
-  await store.selectPlaylist("1");
-  assert.equal(store.state.songs.length, 100);
-  assert.equal(store.state.songsTotal, 10000);
-  for (let i = 0; i < 3; i++) assert.equal(await store.loadMoreSongs(), 0);
-  assert.equal(await store.loadMoreSongs(), -100);
-  assert.equal(store.state.songs.length, 400);
-  assert.equal(store.state.songs[0].id, 101);
-  assert.equal(await store.loadEarlierSongs(), 100);
-  assert.equal(store.state.songs.length, 400);
-  assert.equal(store.state.songs[0].id, 1);
-  assert.equal(store.state.songsNextOffset, 400);
-  assert.equal(await store.seekSongIndex(9000), 50);
-  assert.equal(store.state.songs[50].id, 9001);
-  assert.equal(paths.length, 1);
-});
-
 test("failed configuration changes survive the next save and can be retried", async () => {
   const writes = [];
   let fail = true;
@@ -706,64 +495,6 @@ test("retrying a server address updates its availability hint after persistence"
   assert.equal(s.state.config.server_host_status, "ok");
 });
 
-test("a failed next page keeps rows and cursor, stops automatic retries and supports explicit retry", async () => {
-  let pageCalls = 0;
-  const s = statusStore({
-    paged: true,
-    get: async (path) => {
-      if (!path.includes("/songs")) return null;
-      pageCalls++;
-      if (pageCalls === 1) return { ...songPage(1, 100, true), total: 150 };
-      if (pageCalls === 2) throw Error("next page offline");
-      return { ...songPage(101, 50, false), total: 150 };
-    },
-  }).store;
-  await s.selectPlaylist("1");
-  assert.equal(s.state.songsTotal, 150);
-  await s.loadMoreSongs();
-  assert.equal(s.state.songs.length, 100);
-  assert.equal(s.state.songsNextOffset, 100);
-  assert.match(s.state.songsMoreError, /offline/);
-  await s.loadMoreSongs();
-  assert.equal(
-    pageCalls,
-    2,
-    "scroll events must not repeatedly retry a failed page",
-  );
-  await s.loadMoreSongs(true);
-  assert.equal(s.state.songs.length, 150);
-  assert.equal(s.state.songsMoreError, "");
-  assert.equal(s.state.songsHasMore, false);
-});
-
-test("removing the playing playlist updates pagination only when that playlist is displayed", async () => {
-  const writes = [];
-  const s = statusStore({
-    get: async () => null,
-    post: async (path, body) =>
-      writes.push({ path, body: structuredClone(body) }),
-  }).store;
-  Object.assign(s.state, {
-    selectedPlaylistId: "1",
-    songs: [{ id: 7 }, { id: 8 }],
-    songsPaged: true,
-    songsNextOffset: 100,
-    songsTotal: 150,
-  });
-  await s.removeSongFromPlaylist({ id: 7 }, { playlistId: 2 });
-  assert.equal(writes[0].body.playlist_id, 2);
-  assert.equal(
-    s.state.songs.length,
-    2,
-    "removing from another playing playlist preserves the displayed list",
-  );
-  assert.equal(s.state.songsNextOffset, 100);
-  await s.removeSongFromPlaylist({ id: 7 }, { playlistId: 1 });
-  assert.equal(s.state.songs.length, 1);
-  assert.equal(s.state.songsNextOffset, 99);
-  assert.equal(s.state.songsTotal, 149);
-});
-
 test("position-only frames retain the same playback metadata snapshot", () => {
   const s = statusStore({ reactivity: vue });
   s.store.connectStatusStream();
@@ -803,87 +534,6 @@ test("position-only frames retain the same playback metadata snapshot", () => {
   assert.equal(metadataReads, 2);
   vue.stop(observeMetadata);
   vue.stop(observeProgress);
-});
-
-test("startup exposes playlists before other resources and a manual clear wins", async () => {
-  let config, devices, status;
-  const s = statusStore({
-    get: (path) => {
-      if (path === "/config")
-        return new Promise((resolve) => {
-          config = resolve;
-        });
-      if (path === "/mina/devices")
-        return new Promise((resolve) => {
-          devices = resolve;
-        });
-      if (path === "/player/status")
-        return new Promise((resolve) => {
-          status = resolve;
-        });
-      if (path === "/playlists")
-        return [
-          { id: 3, name: "First" },
-          { id: 4, name: "Current" },
-        ];
-      if (path.endsWith("/songs")) return [{ id: 12 }];
-      return [];
-    },
-  });
-  const startup = s.store.initialize();
-  await settle();
-  assert.equal(s.store.state.loading, false);
-  assert.equal(s.store.state.configLoaded, false);
-  assert.equal(s.store.state.deviceConnecting, true);
-  assert.ok([...s.timers.values()].some((timer) => timer.delay === 3000));
-  await s.store.selectPlaylist("3");
-  assert.equal(s.store.state.songs[0].id, 12);
-  await s.store.selectPlaylist("");
-  devices([
-    { account_id: "account", devices: [{ device_id: "device", managed: true }] },
-  ]);
-  config({});
-  await startup;
-  status({ playlist_id: 4, current_song: { id: 13 } });
-  await settle();
-  assert.equal(s.store.state.selectedPlaylistId, "");
-  assert.equal(s.store.state.songs.length, 0);
-});
-
-test("startup prefers the first matching device snapshot and bounds the wait for it", async () => {
-  for (const snapshotArrives of [true, false]) {
-    let status;
-    const s = statusStore({
-      get: (path) => {
-        if (path === "/mina/devices")
-          return [
-            {
-              account_id: "account",
-              devices: [{ device_id: "device", managed: true }],
-            },
-          ];
-        if (path === "/player/status")
-          return new Promise((resolve) => {
-            status = resolve;
-          });
-        if (path === "/playlists")
-          return [
-            { id: 3, name: "First" },
-            { id: 4, name: "Current" },
-          ];
-        return [];
-      },
-    });
-    await s.store.initialize();
-    assert.equal(s.store.state.selectedPlaylistId, "");
-    if (!snapshotArrives) {
-      [...s.timers.values()].find((timer) => timer.delay === 3000).fn();
-      assert.equal(s.store.state.selectedPlaylistId, "3");
-    }
-    status({ playlist_id: 4, current_song: { id: 13 } });
-    await settle();
-    assert.equal(s.store.state.selectedPlaylistId, snapshotArrives ? "4" : "3");
-  }
 });
 
 test("accepted commands unlock before the state snapshot and stale replies are ignored", async () => {

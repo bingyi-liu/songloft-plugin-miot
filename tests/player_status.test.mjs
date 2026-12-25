@@ -52,7 +52,7 @@ async function flush() {
 }
 
 for (const stored of [{}, { conversation_poll_interval: 1 }, { conversation_poll_interval: 7 }]) {
-  test(`config defaults to 2 seconds and preserves stored interval ${stored.conversation_poll_interval}`, async () => {
+  test(`config defaults to 1 second and preserves stored interval ${stored.conversation_poll_interval}`, async () => {
     const original = globalThis.songloft;
     const { ConfigManager } = loadSource('../src/config/manager.ts', {
       '../chat/types': loadDependency('../src/chat/types.ts'),
@@ -62,7 +62,7 @@ for (const stored of [{}, { conversation_poll_interval: 1 }, { conversation_poll
     globalThis.songloft = { storage: { get: async () => JSON.stringify(stored) } };
     try {
       const config = await new ConfigManager().getConfig();
-      assert.equal(config.conversation_poll_interval, stored.conversation_poll_interval ?? 2);
+      assert.equal(config.conversation_poll_interval, stored.conversation_poll_interval ?? 1);
     } finally {
       globalThis.songloft = original;
     }

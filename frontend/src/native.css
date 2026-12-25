@@ -10,6 +10,8 @@
   --popup-tint: rgba(255, 255, 255, 0.90);
   --secondary-label: #666670;
   --action-fill: #0068c7;
+  --acrylic-fill: rgba(255, 255, 255, 0.64);
+  --acrylic-border: rgba(255, 255, 255, 0.72);
   --tap-target: 44px;
   --song-cover-size: 48px;
   --song-index-width: 28px;
@@ -91,6 +93,8 @@
   --popup-tint: rgba(28, 28, 30, 0.90);
   --secondary-label: #a1a1aa;
   --action-fill: #006dcc;
+  --acrylic-fill: rgba(32, 32, 36, 0.62);
+  --acrylic-border: rgba(255, 255, 255, 0.14);
 
   --md-primary: #0091ff;
   --md-on-primary: #ffffff;
@@ -235,18 +239,6 @@ text {
   color: var(--md-on-surface-variant);
   line-height: 17px;
 }
-.appbar-actions {
-  flex-shrink: 0;
-  gap: 2px;
-}
-.library-body {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  max-width: 1440px;
-  align-self: center;
-  padding: 12px 24px 0;
-}
 .status-panel {
   flex-direction: row;
   align-items: center;
@@ -257,18 +249,6 @@ text {
   border-radius: 12px;
   background-color: var(--md-secondary-container);
 }
-.status-copy {
-  flex: 1;
-  min-width: 180px;
-  font-size: 13px;
-}
-.library-tools {
-  width: 100%;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 8px;
-  margin-bottom: 12px;
-}
 .wide-display .library-tools {
   flex-direction: row;
   align-items: center;
@@ -278,13 +258,6 @@ text {
   flex: 1;
   max-width: 448px;
 }
-.library-filters {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  min-height: var(--tap-target);
-  flex-shrink: 0;
-}
 .library-filters .sl-select-wrap {
   flex: 1;
   width: 0;
@@ -292,17 +265,6 @@ text {
 }
 .library-filters .sl-select {
   padding: 0 16px;
-}
-.search-bar {
-  height: var(--tap-target);
-  flex-shrink: 0;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid var(--separator);
-  border-radius: 8px;
-  padding: 0 16px;
-  background-color: var(--control-fill);
 }
 .search-bar .sl-input {
   flex: 1;
@@ -313,58 +275,6 @@ text {
   min-height: 40px;
   padding: 0;
   background-color: transparent;
-}
-.song-list-header {
-  height: 38px;
-  flex-shrink: 0;
-  flex-direction: row;
-  align-items: center;
-  padding: 0 var(--song-inset);
-  border-bottom: 1px solid var(--separator);
-  gap: var(--song-gap);
-}
-.song-list-header text {
-  font-size: 12px;
-  color: var(--md-on-surface-variant);
-}
-.song-list-header.with-scrollbar {
-  padding-right: calc(var(--song-inset) + 24px);
-}
-.song-index {
-  width: var(--song-index-width);
-  flex-shrink: 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--md-on-surface-variant);
-}
-.song-header-cover {
-  width: var(--song-cover-size);
-  flex-shrink: 0;
-}
-.song-header-title {
-  flex: 3;
-  min-width: 0;
-}
-.song-header-artist,
-.song-header-album {
-  flex: 2;
-  min-width: 0;
-}
-.song-header-actions {
-  width: 88px;
-  flex-shrink: 0;
-}
-.songs-scroll-body {
-  flex: 1;
-  min-height: 0;
-  flex-direction: row;
-  width: 100%;
-}
-.songs-scroll {
-  flex: 1;
-  min-width: 0;
-  width: 0;
-  height: 100%;
 }
 .song-scrollbar {
   position: relative;
@@ -392,40 +302,6 @@ text {
   border-radius: 4px;
   background-color: var(--md-outline);
 }
-.song-row {
-  flex-shrink: 0;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--song-gap);
-  padding: 0 var(--song-inset);
-  position: relative;
-}
-.songs-scroll-web .song-row {
-  content-visibility: auto;
-}
-.songs-playback-busy .song-play-target,
-.songs-playback-busy .song-action-play {
-  pointer-events: none;
-}
-.song-row-separator {
-  position: absolute;
-  left: calc(var(--song-inset) + var(--song-index-width) + var(--song-cover-size) + var(--song-gap) + var(--song-gap));
-  right: var(--song-inset);
-  bottom: 0;
-  height: 1px;
-  background-color: var(--separator);
-}
-.song-row:active {
-  opacity: 0.72;
-}
-.song-play-target {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--song-gap);
-}
 .cover-frame {
   position: relative;
   overflow: hidden;
@@ -451,51 +327,11 @@ text {
   height: 24px;
   flex-shrink: 0;
 }
-.song-copy {
-  flex: 3;
-  min-width: 0;
-}
 .song-title {
   font-size: 17px;
   font-weight: 400;
   line-height: 20px;
   text-overflow: ellipsis;
-}
-.song-artist,
-.song-album {
-  flex: 2;
-  min-width: 0;
-  font-size: 13px;
-  text-overflow: ellipsis;
-}
-.song-duration {
-  width: 60px;
-  flex-shrink: 0;
-  font-size: 13px;
-  text-align: right;
-}
-.song-mobile-meta {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-.song-mobile-duration {
-  flex-shrink: 0;
-}
-.song-mobile-meta text {
-  font-size: 13px;
-  line-height: 17px;
-}
-.song-mobile-artist {
-  flex-shrink: 1;
-  min-width: 0;
-  text-overflow: ellipsis;
-}
-.song-actions {
-  width: 88px;
-  flex-shrink: 0;
-  flex-direction: row;
-  justify-content: flex-end;
 }
 .song-row.selected {
   background-color: var(--selection-fill);
@@ -1080,6 +916,13 @@ text {
 .device-check-copy {
   flex: 1;
   min-width: 0;
+}
+.device-audio-format-select {
+  width: 160px;
+  flex-shrink: 0;
+}
+.device-audio-format-select .sl-select-wrap {
+  width: 100%;
 }
 .list-item-title {
   font-size: 14px;
@@ -1957,28 +1800,6 @@ text {
 .narrow .library-filters .sl-select-wrap {
   width: 100%;
 }
-.playlist-context {
-  height: 40px;
-  min-height: 40px;
-  flex-shrink: 0;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.playlist-context-text {
-  flex: 1;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--md-on-surface-variant);
-}
-.resume-playlist {
-  width: 112px;
-  padding: 0 8px;
-  flex-shrink: 0;
-  min-height: 36px;
-  height: 36px;
-}
 .modal-mask.popup-menu,
 .modal-mask.player-popup-volume {
   padding: 0;
@@ -2346,54 +2167,11 @@ text {
 }
 
 /* First settings refinement: quiet saves and a visible playback destination. */
-.device-target-row {
-  flex: 1;
-  min-width: 0;
-  gap: 8px;
-}
 .narrow .device-target-row {
   gap: 4px;
 }
 .narrow .device-play-state-slot {
   width: 44px;
-}
-.device-locate-placeholder {
-  width: var(--tap-target);
-  flex-shrink: 0;
-}
-.device-target {
-  max-width: 320px;
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  min-height: 32px;
-  padding: 0 8px;
-  gap: 4px;
-  border-radius: 8px;
-  justify-content: flex-start;
-  background-color: var(--md-surface-container-high);
-}
-.device-target-name {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-}
-.device-target .device-target-prefix {
-  color: var(--md-on-surface-variant);
-  font-size: 11px;
-  flex-shrink: 0;
-}
-.device-play-state-slot {
-  width: 88px;
-  height: 20px;
-  flex-shrink: 0;
-  justify-content: center;
-}
-.device-play-state {
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--md-on-surface-variant);
-  flex-shrink: 0;
 }
 .device-play-state.error,
 .config-save-status.error {
@@ -2497,11 +2275,6 @@ text {
 }
 .narrow .section-title-row .section-title {
   font-size: 15px;
-}
-
-.library-heading {
-  height: 48px;
-  min-height: 48px;
 }
 
 .device-picker-current {
@@ -2627,55 +2400,6 @@ text {
   min-height: 42px;
   padding: 0;
 }
-
-.song-list-skeleton {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-.song-skeleton-row {
-  width: 100%;
-  padding: 8px 16px;
-  gap: 12px;
-  flex-direction: row;
-  align-items: center;
-  flex-shrink: 0;
-}
-.skeleton-cover {
-  width: var(--song-cover-size);
-  height: var(--song-cover-size);
-  border-radius: 6px;
-  background-color: var(--md-surface-container-high);
-  flex-shrink: 0;
-}
-.skeleton-copy {
-  flex: 1;
-  min-width: 0;
-  gap: 8px;
-}
-.skeleton-title {
-  width: 68%;
-  height: 12px;
-  border-radius: 4px;
-  background-color: var(--md-surface-container-high);
-}
-.skeleton-artist {
-  width: 38%;
-  height: 10px;
-  border-radius: 4px;
-  background-color: var(--md-surface-container-high);
-}
-.songs-page-feedback {
-  padding: 12px;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.songs-page-error {
-  color: var(--md-error);
-  font-size: 12px;
-  line-height: 18px;
-}
 .songs-page-feedback .sl-button {
   min-height: 44px;
 }
@@ -2731,4 +2455,3333 @@ text {
 }
 .custom-action-head > .sl-button {
   flex: none;
+}
+
+/* ===== 插件顶层分段：播放 / 语音 / 定时 / 设置 ===== */
+.main-shell {
+  display: flex;
+  flex-direction: column;
+}
+.main-shell > .settings-page {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.plugin-tabs {
+  flex: none;
+  flex-direction: row;
+  margin: 8px 16px 4px;
+  padding: 2px;
+  border-radius: var(--md-radius-sm);
+  background-color: var(--md-surface-container-high);
+}
+.plugin-tab {
+  flex: 1;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--md-radius-sm);
+}
+.plugin-tab.selected {
+  background-color: var(--md-surface);
+  box-shadow: var(--md-shadow-1);
+}
+.plugin-tab-text {
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
+}
+.plugin-tab.selected .plugin-tab-text {
+  color: var(--md-on-surface);
+  font-weight: 600;
+}
+.embedded-tab-page {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  background-color: var(--md-surface);
+}
+.embedded-tab-page .settings-scroll {
+  height: 100%;
+}
+
+/* ===== 发现 feed ===== */
+.discover-page {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  flex-direction: column;
+  background-color: var(--md-surface);
+}
+.discover-feed,
+.discover-subview {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.discover-source-tabs {
+  flex: none;
+  width: 100%;
+  height: 42px;
+}
+.discover-source-row {
+  flex-direction: row;
+  width: max-content;
+  padding: 0 16px;
+  gap: 22px;
+  height: 42px;
+}
+.discover-source-tab {
+  position: relative;
+  flex: none;
+  padding: 8px 0 0;
+  flex-direction: column;
+  align-items: center;
+  height: 42px;
+}
+.discover-source-text {
+  font-size: 15px;
+  color: var(--md-on-surface-variant);
+}
+.discover-source-tab.active .discover-source-text {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+.discover-source-line {
+  margin-top: 4px;
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background-color: transparent;
+}
+.discover-source-tab.active .discover-source-line {
+  background-color: var(--md-primary);
+}
+.discover-search-entry {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 16px 8px;
+  padding: 0 12px;
+  height: 40px;
+  border-radius: var(--md-radius-md);
+  background-color: var(--md-surface-container);
+}
+.discover-search-placeholder {
+  font-size: 14px;
+  color: var(--md-on-surface-variant);
+}
+.discover-scroll {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+.discover-sections {
+  flex-direction: column;
+}
+.discover-section-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 6px;
+}
+.discover-section-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+.discover-strip {
+  width: 100%;
+  height: 148px;
+  flex: none;
+}
+.discover-strip--short {
+  height: 66px;
+}
+.discover-strip--songs {
+  height: 128px;
+}
+.discover-strip-row {
+  flex-direction: row;
+  width: max-content;
+  padding: 0 16px;
+  gap: 12px;
+  align-items: flex-start;
+}
+.discover-hcard {
+  width: 96px;
+  flex: none;
+}
+.discover-hcard-cover {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--md-radius-md);
+  background-color: var(--md-surface-container);
+}
+.discover-hcard-title {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.discover-hcard-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+}
+.discover-chart-card {
+  flex-direction: column;
+  align-items: stretch;
+  width: 162px;
+  padding: 10px 11px;
+  border-radius: 15px;
+  background-color: var(--md-surface-container-low);
+  flex: none;
+  flex-shrink: 0;
+}
+.discover-chart-head {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.discover-chart-cover {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background-color: var(--md-surface-container);
+  flex-shrink: 0;
+}
+.discover-chart-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+.discover-chart-lines {
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+  min-height: 46px;
+}
+.discover-chart-line {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  min-height: 14px;
+}
+.discover-chart-line-index {
+  width: 10px;
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--md-primary);
+}
+.discover-chart-line-title {
+  max-width: 60%;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.discover-chart-line-artist {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.discover-chart-skeleton {
+  width: 100%;
+  height: 9px;
+  border-radius: var(--md-radius-full);
+  background-color: var(--md-surface-container-high);
+}
+.discover-release-card {
+  width: 72px;
+  flex: none;
+}
+.discover-release-cover {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--md-radius-sm);
+  background-color: var(--md-surface-container);
+}
+.discover-release-title {
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.discover-release-artist {
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+}
+.discover-state {
+  padding: 24px 16px;
+  align-items: center;
+  gap: 10px;
+}
+.discover-state-text,
+.discover-empty-text {
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
+}
+.discover-retry {
+  padding: 6px 14px;
+  border-radius: var(--md-radius-full);
+  background-color: var(--md-surface-container-high);
+}
+.discover-retry-text {
+  font-size: 13px;
+  color: var(--md-primary);
+  font-weight: 600;
+}
+.discover-nav-tail {
+  height: 16px;
+}
+
+/* ===== 搜索 / 详情子页 ===== */
+.discover-toolbar {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+}
+.discover-toolbar-back {
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.discover-toolbar-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.discover-search-box {
+  flex: 1;
+  min-width: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: var(--md-radius-md);
+  background-color: var(--md-surface-container);
+}
+.discover-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  background-color: transparent;
+  border: 0;
+  font-size: 14px;
+  color: var(--md-on-surface);
+}
+.discover-search-clear {
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.discover-toolbar-action {
+  padding: 6px 4px;
+  flex: none;
+}
+.discover-toolbar-action-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--md-primary);
+}
+.discover-filter-row {
+  flex: none;
+  flex-direction: row;
+  gap: 8px;
+  padding: 2px 16px 6px;
+}
+.discover-chip {
+  padding: 4px 12px;
+  border-radius: var(--md-radius-full);
+  background-color: var(--md-surface-container-high);
+}
+.discover-chip.active {
+  background-color: var(--md-primary-container);
+}
+.discover-chip-text {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+.discover-chip.active .discover-chip-text {
+  color: var(--md-on-primary-container);
+  font-weight: 600;
+}
+.discover-hot-card {
+  margin: 4px 16px 0;
+  border-radius: var(--md-radius-md);
+  background-color: var(--md-surface-container-low);
+  overflow: hidden;
+}
+.discover-hot-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px;
+}
+.discover-hot-rank {
+  width: 16px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--md-on-surface-variant);
+}
+.discover-hot-rank.top {
+  color: var(--md-primary);
+}
+.discover-hot-term {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--md-on-surface);
+}
+.discover-pl-grid {
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding: 4px 16px 0;
+  gap: 12px 8px;
+}
+.discover-pl-card {
+  width: 112px;
+  flex: none;
+}
+.discover-pl-cover {
+  width: 112px;
+  height: 112px;
+  border-radius: var(--md-radius-md);
+  background-color: var(--md-surface-container);
+}
+.discover-pl-title {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.discover-pl-sub {
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+}
+.discover-list-actions {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 16px;
+}
+.discover-list-count {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+.discover-cast-all {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--md-radius-full);
+  background-color: var(--md-primary-container);
+}
+.discover-cast-all-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--md-primary);
+}
+.discover-song-list {
+  flex-direction: column;
+}
+.discover-song {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 4px 16px;
+}
+.discover-song.current {
+  background-color: var(--selection-fill);
+}
+.discover-song-index {
+  width: 18px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+.discover-song-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--md-radius-sm);
+  background-color: var(--md-surface-container);
+  flex: none;
+}
+.discover-song-copy {
+  flex: 1;
+  min-width: 0;
+}
+.discover-song-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.discover-song-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+.discover-song-duration {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+.discover-detail-head {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 8px 16px 0;
+}
+.discover-detail-cover {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--md-radius-lg);
+  background-color: var(--md-surface-container);
+  flex: none;
+}
+.discover-detail-copy {
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+.discover-detail-badge {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background-color: var(--md-primary-container);
+}
+.discover-detail-badge-text {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--md-on-primary-container);
+}
+.discover-detail-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+.discover-detail-sub {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+.discover-detail-actions {
+  flex-direction: row;
+  padding: 12px 16px 2px;
+}
+.discover-primary-btn {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 42px;
+  flex: 1;
+  border-radius: var(--md-radius-full);
+  background-color: var(--md-primary);
+}
+.discover-primary-btn.disabled {
+  opacity: 0.45;
+}
+.discover-primary-btn-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--md-on-primary);
+}
+.discover-list-head {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 16px 2px;
+}
+.discover-list-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+
+/* ===== 投送迷你播放条 ===== */
+.cast-mini {
+  width: 100%;
+  border-radius: var(--md-radius-lg);
+  background-color: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  box-shadow: var(--md-shadow-1);
+  overflow: hidden;
+}
+.cast-mini-progress {
+  width: 100%;
+  height: 3px;
+  background-color: var(--md-surface-container-high);
+}
+.cast-mini-progress-fill {
+  height: 3px;
+  background-color: var(--md-primary);
+}
+.cast-mini-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 8px;
+}
+.cast-mini-device {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: var(--md-radius-full);
+  background-color: var(--md-surface-container);
+  flex: none;
+  max-width: 124px;
+}
+.cast-mini-device-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+  max-width: 74px;
+}
+.cast-mini-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background-color: var(--md-surface-container);
+  flex: none;
+}
+.cast-mini-copy {
+  flex: 1;
+  min-width: 0;
+}
+.cast-mini-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.cast-mini-sub {
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+}
+.cast-mini-btn {
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+/* 迷你播放器标题行的「语音点播」标记 */
+.mini-title-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.mini-title-row .song-title {
+  flex-shrink: 1;
+}
+.mini-voice-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--md-radius-full);
+  background-color: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* ===== v7 unified visual system (matches ui-proposal/v7.html) ===== */
+
+.main-shell,
+.discover-page,
+.settings-page,
+.embedded-tab-page {
+  background-color: var(--grouped-background);
+}
+
+/* plugin top header (voice / schedule / settings only) */
+.plugin-top {
+  flex: none;
+  height: 50px;
+  padding: 2px 16px 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.plugin-top-title {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  color: var(--md-on-surface);
+}
+.plugin-status-pill {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: var(--md-success-container);
+}
+.plugin-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--md-success);
+}
+.plugin-status-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--md-success);
+  line-height: 16px;
+}
+
+/* segmented tabs */
+.plugin-tabs {
+  flex: none;
+  flex-direction: row;
+  margin: 6px 16px 4px;
+  padding: 2px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--control-fill);
+}
+.plugin-tab {
+  flex: 1;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}
+.plugin-tab.selected {
+  background-color: var(--md-surface);
+  box-shadow: var(--md-shadow-1);
+}
+.plugin-tab-text {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--md-on-surface-variant);
+}
+.plugin-tab.selected .plugin-tab-text {
+  color: var(--md-on-surface);
+  font-weight: 600;
+}
+
+/* discover feed */
+.discover-source-tabs {
+  height: 38px;
+}
+.discover-source-row {
+  height: 38px;
+  padding: 0 18px;
+  gap: 24px;
+}
+.discover-source-tab {
+  height: 38px;
+  padding: 6px 0 0;
+}
+.discover-source-text {
+  font-size: 15px;
+  line-height: 20px;
+}
+.discover-source-tab.active .discover-source-text {
+  font-size: 16px;
+}
+.discover-source-line {
+  margin-top: 3px;
+  width: 16px;
+  height: 3px;
+}
+.discover-search-entry {
+  height: 38px;
+  margin: 4px 16px 0;
+  padding: 0 11px;
+  gap: 7px;
+  border-radius: 12px;
+  background-color: var(--control-fill);
+}
+.discover-search-placeholder {
+  font-size: 14px;
+  line-height: 18px;
+}
+.discover-sections {
+  padding-top: 2px;
+}
+.discover-section-head {
+  padding: 12px 18px 7px;
+  gap: 3px;
+}
+.discover-section-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+  letter-spacing: -0.15px;
+}
+.discover-strip {
+  height: 146px;
+}
+.discover-strip--charts {
+  height: 122px;
+}
+.discover-strip--songs {
+  height: 116px;
+}
+.discover-strip-row {
+  padding: 0 16px;
+  gap: 12px;
+}
+.discover-hcard {
+  width: 96px;
+}
+.discover-hcard-cover-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+}
+.discover-hcard-cover {
+  width: 96px;
+  height: 96px;
+  border-radius: 13px;
+  background-color: var(--control-fill);
+}
+.discover-hcard-count {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 6px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.discover-hcard-count-text {
+  font-size: 10.5px;
+  line-height: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+.discover-hcard-title {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.discover-hcard-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--md-on-surface-variant);
+}
+.discover-chart-card {
+  width: 162px;
+  padding: 10px 11px;
+  border-radius: 15px;
+  background-color: var(--grouped-card);
+}
+.discover-chart-head {
+  gap: 8px;
+}
+.discover-chart-cover {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background-color: var(--control-fill);
+}
+.discover-chart-name {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+.discover-chart-lines {
+  margin-top: 7px;
+  gap: 5px;
+  min-height: 44px;
+}
+.discover-chart-line {
+  gap: 5px;
+  min-height: 13px;
+}
+.discover-chart-line-index {
+  width: 9px;
+  font-size: 11.5px;
+  line-height: 14px;
+  font-weight: 700;
+  color: var(--md-primary);
+}
+.discover-chart-line-title {
+  font-size: 11.5px;
+  line-height: 14px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+}
+.discover-chart-line-artist {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--md-on-surface-variant);
+}
+.discover-chart-skeleton {
+  height: 9px;
+  background-color: var(--control-fill);
+}
+.discover-release-card {
+  width: 70px;
+}
+.discover-release-cover {
+  width: 70px;
+  height: 70px;
+  border-radius: 11px;
+  background-color: var(--control-fill);
+}
+.discover-release-title {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.discover-release-artist {
+  margin-top: 1px;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--md-on-surface-variant);
+}
+.discover-skeleton-box {
+  background-color: var(--control-fill);
+}
+.discover-skeleton-line {
+  margin-top: 6px;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background-color: var(--control-fill);
+}
+.discover-skeleton-line--short {
+  width: 60%;
+  margin-top: 5px;
+}
+.discover-nav-tail {
+  height: 16px;
+}
+
+/* search / detail subpages */
+.discover-toolbar {
+  height: 50px;
+  padding: 2px 16px 0;
+  gap: 8px;
+}
+.discover-toolbar-back {
+  width: 38px;
+  height: 38px;
+}
+.discover-toolbar-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.discover-search-box {
+  height: 38px;
+  padding: 0 11px;
+  gap: 7px;
+  border-radius: 12px;
+  background-color: var(--control-fill);
+}
+.discover-search-input {
+  height: 36px;
+  font-size: 14px;
+}
+.discover-toolbar-action-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--md-primary);
+}
+.discover-filter-row {
+  gap: 8px;
+  padding: 8px 16px 0;
+}
+.discover-chip {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background-color: var(--control-fill);
+}
+.discover-chip.active {
+  background-color: var(--selection-fill);
+}
+.discover-chip-text {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--md-on-surface-variant);
+}
+.discover-chip.active .discover-chip-text {
+  color: var(--md-primary);
+  font-weight: 600;
+}
+.discover-hot-card {
+  margin: 6px 16px 0;
+  border-radius: 16px;
+  background-color: var(--grouped-card);
+  overflow: hidden;
+}
+.discover-hot-row {
+  height: 43px;
+  gap: 10px;
+  padding: 0 14px;
+}
+.discover-hot-row + .discover-hot-row {
+  border-top: 1px solid var(--separator);
+}
+.discover-hot-rank {
+  width: 22px;
+  flex: none;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.discover-hot-term {
+  font-size: 14.5px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.discover-pl-grid {
+  width: 100%;
+  padding: 10px 16px 0;
+  gap: 12px 10px;
+}
+.discover-pl-card {
+  width: calc(33.3333% - 7px);
+}
+.discover-pl-cover {
+  width: 100%;
+  height: 108px;
+  border-radius: 13px;
+  background-color: var(--control-fill);
+}
+.discover-pl-title {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.discover-pl-sub {
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--md-on-surface-variant);
+}
+.discover-list-head {
+  padding: 12px 18px 2px;
+}
+.discover-list-title {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.discover-song-list {
+  padding: 2px 16px 0;
+}
+.discover-song {
+  min-height: 56px;
+  padding: 4px 2px;
+  gap: 10px;
+}
+.discover-song-index {
+  width: 20px;
+  flex: none;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+}
+.discover-song-cover {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background-color: var(--control-fill);
+}
+.discover-song-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.discover-song-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--md-on-surface-variant);
+}
+.discover-song-duration {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--md-on-surface-variant);
+}
+.discover-detail-head {
+  gap: 14px;
+  padding: 10px 16px 0;
+}
+.discover-detail-cover {
+  width: 100px;
+  height: 100px;
+  border-radius: 18px;
+  background-color: var(--control-fill);
+}
+.discover-detail-copy {
+  gap: 6px;
+  padding-bottom: 2px;
+}
+.discover-detail-badge {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background-color: var(--selection-fill);
+}
+.discover-detail-badge-text {
+  font-size: 10.5px;
+  line-height: 14px;
+  font-weight: 600;
+  color: var(--md-primary);
+}
+.discover-detail-title {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+.discover-detail-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--md-on-surface-variant);
+}
+.discover-detail-actions {
+  gap: 10px;
+  padding: 12px 16px 2px;
+}
+.discover-primary-btn {
+  height: 42px;
+  border-radius: 999px;
+  background-color: var(--md-primary);
+}
+
+/* cast mini player — v7 capsule: [device chip][cover][title+voice tag][queue][play] + bottom progress */
+.player-slot {
+  height: 64px;
+  padding: 0 12px 6px;
+}
+.narrow .player-slot {
+  height: 60px;
+  padding: 0 12px 4px;
+}
+.cast-mini {
+  border-radius: 20px;
+  background-color: var(--grouped-card);
+  border: 1px solid var(--separator);
+  box-shadow: var(--md-shadow-2);
+  padding: 5px 10px 0 5px;
+  overflow: hidden;
+}
+.cast-mini-row {
+  height: 42px;
+  gap: 8px;
+  padding: 0;
+}
+.cast-mini-device {
+  height: 42px;
+  padding: 0 9px 0 6px;
+  gap: 6px;
+  border-radius: 13px;
+  background-color: var(--control-fill);
+  max-width: 134px;
+}
+.cast-mini-device-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: var(--selection-fill);
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cast-mini-device-name {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  max-width: 78px;
+}
+.cast-mini-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--control-fill);
+}
+.cast-mini-copy {
+  flex: 1;
+  min-width: 0;
+}
+.cast-mini-title-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+.cast-mini-title {
+  font-size: 13.5px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+  flex-shrink: 1;
+}
+.cast-mini-voice-tag {
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--selection-fill);
+  flex-shrink: 0;
+}
+.cast-mini-voice-tag-text {
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 600;
+  color: var(--md-primary);
+}
+.cast-mini-sub {
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--md-on-surface-variant);
+}
+.cast-mini-queue {
+  width: 26px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cast-mini-play {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--md-primary);
+  flex-shrink: 0;
+}
+.cast-mini-progress {
+  width: auto;
+  height: 3px;
+  margin: 4px 2px 6px;
+  border-radius: 2px;
+  background-color: var(--control-fill);
+  overflow: hidden;
+}
+.cast-mini-progress-fill {
+  height: 100%;
+  border-radius: 2px;
+  background-color: var(--md-primary);
+}
+
+/* regular mini player capsule */
+.player-mini {
+  border-radius: 20px;
+  border: 1px solid var(--separator);
+  background-color: var(--grouped-card);
+  box-shadow: var(--md-shadow-2);
+}
+.mini-inner {
+  height: 46px;
+  padding: 2px 8px 0;
+  gap: 6px;
+}
+.mini-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--control-fill);
+}
+.mini-stage {
+  gap: 8px;
+}
+.mini-title-row .song-title {
+  font-size: 13.5px;
+  line-height: 17px;
+  font-weight: 600;
+}
+.player-copy .muted {
+  font-size: 11px;
+  line-height: 14px;
+}
+.mini-progress {
+  height: 3px;
+  margin: 4px 2px 6px;
+  border-radius: 2px;
+  background-color: var(--control-fill);
+}
+.mini-progress-fill {
+  height: 100%;
+  border-radius: 2px;
+  background-color: var(--md-primary);
+}
+.mini-voice-tag {
+  flex-direction: row;
+  align-items: center;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--selection-fill);
+  color: var(--md-primary);
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 600;
+}
+
+/* voice page */
+.voice-page-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 18px 0;
+}
+.voice-page-title {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  color: var(--md-on-surface);
+}
+.voice-live-pill {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: var(--control-fill);
+}
+.voice-live-pill.on {
+  background-color: var(--md-success-container);
+}
+.voice-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--md-success);
+}
+.voice-live-text {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+}
+.voice-live-pill.on .voice-live-text {
+  color: var(--md-success);
+}
+.voice-hero {
+  margin: 10px 16px 0;
+  padding: 12px 14px;
+  gap: 12px;
+  border-radius: 16px;
+  background-color: var(--grouped-card);
+  flex-direction: row;
+  align-items: flex-start;
+}
+.voice-wave {
+  width: 34px;
+  height: 28px;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.voice-wave-bar {
+  width: 3.5px;
+  border-radius: 3px;
+  background-color: var(--md-primary);
+}
+.voice-hero-copy {
+  flex: 1;
+  min-width: 0;
+}
+.voice-hero-title {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+.voice-hero-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--md-on-surface-variant);
+  white-space: normal;
+}
+.voice-section-nav {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 12px 16px 8px;
+}
+.voice-section-nav-item {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background-color: var(--control-fill);
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.voice-section-nav-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 0;
+  background-color: transparent;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.voice-section-nav-title {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+}
+.voice-section-nav-item.active {
+  background-color: var(--selection-fill);
+  border-color: transparent;
+}
+.voice-section-nav-item.active .voice-section-nav-title {
+  color: var(--md-primary);
+  font-weight: 600;
+}
+.voice-settings-overview {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+.voice-panel {
+  padding: 0;
+}
+
+/* settings home + detail pages */
+.settings-scroll {
+  padding: 0 0 28px;
+}
+.settings-menu {
+  padding: 4px 16px 28px;
+}
+.settings-menu-section {
+  margin-top: 12px;
+}
+.settings-menu-group-label {
+  margin: 0 6px 6px;
+  font-size: 12.5px;
+  line-height: 17px;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+}
+.settings-menu-group {
+  border-radius: 16px;
+  background-color: var(--grouped-card);
+  margin-bottom: 0;
+  overflow: hidden;
+}
+.settings-menu-section + .settings-menu-section {
+  margin-top: 14px;
+}
+.category {
+  min-height: 56px;
+  gap: 10px;
+  padding: 0 12px;
+}
+.category.selected {
+  background-color: transparent;
+}
+.settings-nav-content {
+  padding: 9px 0;
+  gap: 8px;
+}
+.settings-nav-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background-color: var(--md-primary);
+  align-items: center;
+  justify-content: center;
+}
+.settings-nav-icon--device {
+  background-color: #0088ff;
+}
+.settings-nav-icon--playback {
+  background-color: #34c759;
+}
+.settings-nav-icon--ai {
+  background-color: #af52de;
+}
+.settings-nav-icon--toolbox {
+  background-color: #8e8e93;
+}
+.miot-app.dark .settings-nav-icon--device {
+  background-color: #0091ff;
+}
+.miot-app.dark .settings-nav-icon--playback {
+  background-color: #30d158;
+}
+.miot-app.dark .settings-nav-icon--ai {
+  background-color: #bf5af2;
+}
+.miot-app.dark .settings-nav-icon--toolbox {
+  background-color: #8e8e93;
+}
+.settings-nav-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+}
+.settings-nav-subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--md-on-surface-variant);
+}
+.category-chevron {
+  align-items: center;
+  justify-content: center;
+}
+
+.settings-page .settings-toolbar {
+  height: 50px;
+  min-height: 50px;
+  padding: 2px 16px 0;
+  gap: 8px;
+}
+.narrow .settings-toolbar .page-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.settings-toolbar .page-title {
+  text-align: center;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.config-save-status {
+  width: 44px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+
+/* SectionCard -> v7 grouped cards */
+.miot-section {
+  margin: 0 0 14px;
+  padding: 0 16px;
+}
+.section-heading {
+  padding: 12px 6px 6px;
+  gap: 0;
+  align-items: center;
+}
+.section-heading-icon {
+  display: none;
+}
+.section-heading-copy .section-title {
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+}
+.section-title-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.section-description,
+.section-description-wrap,
+.section-save-mode {
+  display: none;
+}
+.miot-card {
+  border-radius: 16px;
+  background-color: var(--grouped-card);
+  overflow: hidden;
+}
+.setting-row {
+  min-height: 54px;
+  gap: 10px;
+  padding: 0 12px;
+}
+.setting-row-content {
+  min-height: 54px;
+  padding: 8px 0;
+  gap: 10px;
+}
+.setting-row + .setting-row .setting-row-content {
+  border-top: 1px solid var(--separator);
+}
+.setting-row-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.setting-row-subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.form-body {
+  padding: 12px 12px 4px;
+}
+.field {
+  margin-bottom: 12px;
+}
+.field-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+.field-help {
+  display: none;
+}
+.form-body > :last-child {
+  margin-bottom: 0;
+}
+.status-panel {
+  border-radius: 12px;
+  background-color: var(--md-surface-container);
+  border: 0;
+}
+.chip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: var(--control-fill);
+}
+.chip text {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--md-on-surface-variant);
+}
+.chip.success {
+  background-color: var(--md-success-container);
+}
+.chip.success text {
+  color: var(--md-success);
+}
+.chip.warning {
+  background-color: var(--md-warning-container);
+}
+.chip.warning text {
+  color: var(--md-warning);
+}
+
+/* specificity guards for narrow/tablet legacy overrides */
+.narrow .settings-menu,
+.tablet .settings-menu {
+  padding: 4px 16px 28px;
+}
+.narrow .settings-scroll,
+.tablet .settings-scroll {
+  padding: 0 0 28px;
+}
+.narrow .form-body {
+  padding: 12px 12px 4px;
+}
+.narrow .voice-section-nav-item,
+.tablet .voice-section-nav-item {
+  flex: 1;
+  flex-basis: auto;
+  min-width: 0;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 10px;
+}
+.narrow .voice-section-nav-icon {
+  width: 18px;
+  height: 18px;
+}
+.narrow .mini-inner {
+  height: 46px;
+  padding: 2px 8px 0;
+  gap: 6px;
+}
+
+.cover-frame {
+  align-items: center;
+  justify-content: center;
+}
+.voice-panel .section-title {
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+}
+
+/* ===== Desktop / wide adaptation (>= 600px): same v7 cards, responsive grid ===== */
+.wide .plugin-top {
+  width: 100%;
+  max-width: 1280px;
+  align-self: center;
+  padding: 10px 28px 0;
+  height: 58px;
+}
+.wide .plugin-top-title {
+  font-size: 30px;
+  line-height: 36px;
+}
+.wide .plugin-tabs {
+  width: calc(100% - 56px);
+  max-width: 1280px;
+  align-self: center;
+  margin: 12px auto 8px;
+  height: 38px;
+}
+.wide .plugin-tab {
+  height: 34px;
+}
+.wide .main-shell > .discover-page {
+  width: 100%;
+  max-width: 1280px;
+  align-self: center;
+}
+.wide .discover-feed,
+.wide .discover-subview {
+  width: 100%;
+  padding: 0 28px;
+}
+.wide .discover-subview {
+  max-width: 1180px;
+  align-self: center;
+}
+.wide .discover-source-row {
+  padding: 0;
+  gap: 28px;
+}
+.wide .discover-search-entry {
+  margin: 8px 0 0;
+  max-width: 640px;
+  height: 42px;
+}
+.wide .discover-sections {
+  padding-top: 2px;
+}
+.wide .discover-section-head {
+  padding: 16px 0 9px;
+}
+.wide .discover-section-title {
+  font-size: 19px;
+  line-height: 24px;
+}
+.wide .discover-strip {
+  height: auto;
+}
+.wide .discover-strip--grid {
+  width: 100%;
+}
+.wide .discover-strip-row--grid {
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 0;
+  gap: 16px 16px;
+}
+.wide .discover-hcard {
+  width: 104px;
+}
+.wide .discover-hcard-cover-wrap,
+.wide .discover-hcard-cover {
+  width: 104px;
+  height: 104px;
+}
+.wide .discover-hcard-cover {
+  border-radius: 14px;
+}
+.wide .discover-hcard-title {
+  font-size: 13px;
+}
+.wide .discover-chart-card {
+  width: calc(33.333% - 11px);
+  padding: 12px 14px;
+  border-radius: 16px;
+}
+.wide .discover-chart-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+.wide .discover-chart-name {
+  font-size: 15px;
+}
+.wide .discover-chart-line-index,
+.wide .discover-chart-line-title,
+.wide .discover-chart-line-artist {
+  font-size: 12px;
+  line-height: 16px;
+}
+.wide .discover-release-card {
+  width: 96px;
+}
+.wide .discover-release-cover {
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
+}
+.wide .discover-release-title {
+  font-size: 13px;
+}
+.wide .discover-release-artist {
+  font-size: 11px;
+}
+.wide .discover-toolbar {
+  height: 56px;
+  padding: 10px 0 0;
+  gap: 10px;
+}
+.wide .discover-toolbar-title {
+  font-size: 19px;
+}
+.wide .discover-search-box {
+  max-width: 620px;
+  height: 42px;
+}
+.wide .discover-filter-row {
+  padding: 10px 0 0;
+}
+.wide .discover-hot-card {
+  max-width: 760px;
+  margin: 8px 0 0;
+}
+.wide .discover-song-list {
+  width: 100%;
+  padding: 4px 0 0;
+}
+.wide .discover-song {
+  min-height: 58px;
+  padding: 6px 4px;
+}
+.wide .discover-pl-grid {
+  padding: 16px 0 0;
+  gap: 20px 16px;
+}
+.wide .discover-pl-card {
+  width: calc(16.6667% - 14px);
+}
+.wide .discover-pl-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 15px;
+}
+.wide .discover-pl-title {
+  font-size: 13px;
+}
+.wide .discover-detail-head {
+  padding: 20px 0 0;
+  gap: 20px;
+}
+.wide .discover-detail-cover {
+  width: 132px;
+  height: 132px;
+  border-radius: 22px;
+}
+.wide .discover-detail-title {
+  font-size: 32px;
+  line-height: 38px;
+}
+.wide .discover-detail-actions {
+  padding: 16px 0 4px;
+  max-width: 600px;
+}
+.wide .discover-list-head {
+  padding: 18px 0 8px;
+}
+
+/* Plugin settings / voice / schedule pages on desktop */
+.wide .settings-layout {
+  width: 100%;
+  max-width: 1280px;
+  align-self: center;
+}
+.wide .settings-menu-panel {
+  width: 300px;
+  border-right: 1px solid var(--separator);
+}
+.wide .settings-menu {
+  padding: 16px;
+}
+.wide .settings-detail {
+  flex: 1;
+  min-width: 0;
+}
+.wide .embedded-tab-page .settings-scroll {
+  width: 100%;
+  max-width: 960px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Desktop v7 capsule player docked centered above the shell bottom */
+.wide .player-slot {
+  width: 100%;
+  max-width: 760px;
+  align-self: center;
+  height: 66px;
+  padding: 0 0 8px;
+}
+.wide .cast-mini {
+  width: 100%;
+}
+
+/* ===== v7 card size / typography upgrade ===== */
+.discover-section-head {
+  padding: 10px 18px 6px;
+}
+.discover-section-title {
+  font-size: 18px;
+  line-height: 23px;
+}
+.discover-strip {
+  height: 162px;
+}
+.discover-strip--charts {
+  height: 136px;
+}
+.discover-strip--songs {
+  height: 132px;
+}
+.discover-strip-row {
+  gap: 12px;
+}
+.discover-hcard {
+  width: 112px;
+}
+.discover-hcard-cover-wrap,
+.discover-hcard-cover {
+  width: 112px;
+  height: 112px;
+}
+.discover-hcard-cover {
+  border-radius: 15px;
+}
+.discover-hcard-count {
+  left: 8px;
+  right: 8px;
+  bottom: 7px;
+}
+.discover-hcard-count-text {
+  font-size: 11px;
+}
+.discover-hcard-title {
+  margin-top: 7px;
+  font-size: 13.5px;
+  line-height: 18px;
+}
+.discover-hcard-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.discover-chart-card {
+  width: 196px;
+  padding: 12px 13px;
+  border-radius: 17px;
+}
+.discover-chart-head {
+  gap: 9px;
+}
+.discover-chart-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+.discover-chart-name {
+  font-size: 15.5px;
+  line-height: 20px;
+}
+.discover-chart-lines {
+  margin-top: 8px;
+  gap: 6px;
+  min-height: 46px;
+}
+.discover-chart-line {
+  gap: 6px;
+  min-height: 15px;
+}
+.discover-chart-line-index {
+  width: 11px;
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.discover-chart-line-title {
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.discover-chart-line-artist {
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.discover-release-card {
+  width: 82px;
+}
+.discover-release-cover {
+  width: 82px;
+  height: 82px;
+  border-radius: 13px;
+}
+.discover-release-title {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 17px;
+}
+.discover-release-artist {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.discover-pl-title {
+  font-size: 13px;
+  line-height: 18px;
+}
+.discover-pl-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.discover-pl-cover {
+  border-radius: 14px;
+}
+.discover-detail-title {
+  font-size: 26px;
+  line-height: 32px;
+}
+.discover-song-title {
+  font-size: 15.5px;
+}
+
+/* Wide overrides after the baseline */
+.wide .discover-section-head {
+  padding: 18px 0 10px;
+}
+.wide .discover-section-title {
+  font-size: 21px;
+  line-height: 27px;
+}
+.wide .discover-strip {
+  height: auto;
+}
+.wide .discover-strip-row--grid {
+  gap: 18px 16px;
+}
+.wide .discover-hcard {
+  width: 132px;
+}
+.wide .discover-hcard-cover-wrap,
+.wide .discover-hcard-cover {
+  width: 132px;
+  height: 132px;
+}
+.wide .discover-hcard-cover {
+  border-radius: 17px;
+}
+.wide .discover-hcard-title {
+  font-size: 14px;
+  line-height: 19px;
+}
+.wide .discover-hcard-sub {
+  font-size: 12px;
+  line-height: 16px;
+}
+.wide .discover-chart-card {
+  width: calc(33.333% - 11px);
+  padding: 14px 16px;
+  border-radius: 18px;
+}
+.wide .discover-chart-cover {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.wide .discover-chart-name {
+  font-size: 16.5px;
+  line-height: 22px;
+}
+.wide .discover-chart-lines {
+  margin-top: 9px;
+  gap: 7px;
+  min-height: 52px;
+}
+.wide .discover-chart-line {
+  min-height: 17px;
+}
+.wide .discover-chart-line-index,
+.wide .discover-chart-line-title,
+.wide .discover-chart-line-artist {
+  font-size: 13.5px;
+  line-height: 18px;
+}
+.wide .discover-release-card {
+  width: 112px;
+}
+.wide .discover-release-cover {
+  width: 112px;
+  height: 112px;
+  border-radius: 16px;
+}
+.wide .discover-release-title {
+  font-size: 14px;
+  line-height: 19px;
+}
+.wide .discover-release-artist {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ── 歌单卡片：名称完整换行 / 双行列表 / 去掉副标题 ── */
+.discover-hcard-title,
+.discover-pl-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 18px;
+  word-break: break-word;
+}
+
+.discover-hcard-sub,
+.discover-pl-sub {
+  display: none;
+}
+
+.discover-strip--two-row {
+  height: auto;
+}
+
+.discover-playlist-rows {
+  width: max-content;
+  padding: 0 16px;
+  gap: 14px;
+}
+
+.discover-playlist-rows .discover-strip-row {
+  width: max-content;
+  padding: 0;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.miot-app {
+  --card-tint-blue: rgba(0, 136, 255, 0.09);
+  --card-tint-green: rgba(52, 199, 89, 0.12);
+  --card-tint-orange: rgba(255, 149, 0, 0.12);
+  --card-tint-purple: rgba(175, 82, 222, 0.11);
+  --card-tint-pink: rgba(255, 45, 85, 0.1);
+  --card-tint-teal: rgba(48, 176, 199, 0.12);
+}
+
+.miot-app.dark {
+  --card-tint-blue: rgba(0, 145, 255, 0.16);
+  --card-tint-green: rgba(48, 209, 88, 0.14);
+  --card-tint-orange: rgba(255, 159, 10, 0.15);
+  --card-tint-purple: rgba(191, 90, 242, 0.16);
+  --card-tint-pink: rgba(255, 55, 95, 0.15);
+  --card-tint-teal: rgba(64, 200, 224, 0.15);
+}
+
+.discover-chart-card--tone1 { background-color: var(--card-tint-blue); }
+.discover-chart-card--tone2 { background-color: var(--card-tint-green); }
+.discover-chart-card--tone3 { background-color: var(--card-tint-orange); }
+.discover-chart-card--tone4 { background-color: var(--card-tint-purple); }
+.discover-chart-card--tone5 { background-color: var(--card-tint-pink); }
+.discover-chart-card--tone6 { background-color: var(--card-tint-teal); }
+
+.discover-pl-cover-wrap {
+  position: relative;
+  width: 112px;
+  height: 112px;
+}
+.discover-pl-cover-wrap .discover-pl-cover {
+  width: 112px;
+  height: 112px;
+}
+.wide .discover-pl-cover-wrap {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.wide .discover-pl-cover-wrap .discover-pl-cover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* v7 fix: embedded plugin pages leave room for the host bottom nav on phones */
+.narrow .settings-scroll {
+  padding: 0 0 108px;
+}
+.narrow .settings-menu {
+  padding: 4px 16px 108px;
+}
+
+/* ── v8 floating media bar on plugin home (above host bottom nav) ───────── */
+.narrow .player-slot {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
+  width: auto;
+  height: auto;
+  padding: 0;
+  z-index: 40;
+}
+.cast-mini {
+  border-radius: var(--md-radius-xl);
+  background-color: var(--grouped-card);
+  border: 1px solid var(--separator);
+  box-shadow: var(--md-shadow-2);
+  padding: 5px 0 0;
+  overflow: hidden;
+}
+.cast-mini-row {
+  height: 42px;
+  padding: 0 10px 0 5px;
+  gap: 8px;
+}
+.cast-mini-progress {
+  height: 2px;
+  margin: 3px 0 0;
+  border-radius: 0;
+  background-color: var(--control-fill);
+}
+.cast-mini-queue {
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cast-mini-queue-inner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--control-fill);
+  flex-shrink: 0;
+}
+.cast-mini-progress-fill {
+  height: 100%;
+  border-radius: 0;
+}
+.narrow .discover-sections {
+  padding-bottom: 76px;
+}
+.narrow .discover-nav-tail {
+  height: 76px;
+}
+.narrow .settings-scroll {
+  padding-bottom: 84px;
+}
+.narrow .settings-menu {
+  padding-bottom: 84px;
+}
+
+
+/* ── v9 host hamburger (top-left) slot + no bottom nav ─────────────────── */
+.narrow .plugin-top {
+  padding-left: 64px;
+}
+.narrow .plugin-tabs {
+  margin-left: 64px;
+}
+.narrow .settings-toolbar {
+  padding-left: 64px;
+}
+.narrow .discover-toolbar {
+  padding-left: 64px;
+}
+.narrow .fullscreen-topbar {
+  padding-left: 64px;
+}
+
+
+/* ── v9 acrylic search + floating media bar on plugin home ───────────── */
+.discover-search-entry,
+.discover-searchbox {
+  height: 44px;
+  border-radius: var(--md-radius-xl);
+  background-color: var(--acrylic-fill);
+  border: 1px solid var(--acrylic-border);
+  box-shadow: var(--md-shadow-1);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+}
+.discover-searchbox--inline {
+  height: 42px;
+}
+.cast-mini {
+  background-color: var(--acrylic-fill);
+  border: 1px solid var(--acrylic-border);
+  box-shadow: var(--md-shadow-2);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+}
+
+/* ── v10 plugin play home: top row with device switch, refined search ─── */
+.plugin-play-top {
+  flex: none;
+  height: 48px;
+  padding: 0 16px 0 64px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.plugin-play-top .discover-source-tabs {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 48px;
+}
+.plugin-play-top .discover-source-row {
+  height: 48px;
+  padding: 0;
+  gap: 22px;
+}
+.plugin-play-top .discover-source-tab {
+  height: 48px;
+  padding: 8px 0 0;
+}
+.plugin-device-chip {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  max-width: 150px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: var(--control-fill);
+  border: 1px solid var(--separator);
+  flex-shrink: 0;
+}
+.plugin-device-chip-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+  max-width: 72px;
+}
+.plugin-device-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--md-success);
+  flex-shrink: 0;
+}
+.narrow .plugin-tabs {
+  margin-left: 16px;
+}
+.narrow .discover-search-entry {
+  margin: 10px 16px 0;
+  height: 44px;
+}
+
+/* plugin mini player without left device chip */
+.cast-mini-row {
+  height: 42px;
+  padding: 0 8px 0 10px;
+  gap: 10px;
+}
+.cast-mini-progress {
+  height: 2px;
+  margin: 3px 0 0;
+  border-radius: 0;
+  background-color: var(--control-fill);
+}
+.cast-mini-queue {
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cast-mini-queue-inner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--control-fill);
+  flex-shrink: 0;
+}
+
+/* device picker modal polish */
+.device-picker-overlay .modal-card {
+  padding: 18px 16px;
+  gap: 10px;
+  border-radius: var(--md-radius-xl);
+}
+.device-picker-overlay .section-title {
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+.device-picker-options {
+  gap: 2px;
+}
+.device-picker-account {
+  padding-bottom: 10px;
+}
+.device-picker-account-title {
+  padding: 2px 4px;
+  font-size: 12.5px;
+}
+.device-picker-choice {
+  min-height: 52px;
+  height: 52px;
+  padding: 0 14px;
+  gap: 10px;
+  border-radius: 14px;
+  background-color: var(--grouped-card);
+}
+.device-picker-choice.selected {
+  background-color: var(--selection-fill);
+  box-shadow: inset 0 0 0 1px var(--md-primary);
+}
+.device-picker-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.device-picker-current {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background-color: var(--md-primary-container);
+  color: var(--md-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* horizontal swipe containment inside plugin pages */
+.miot-app {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+.discover-page,
+.discover-feed,
+.discover-subview,
+.discover-scroll {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+.discover-scroll {
+  touch-action: pan-y;
+}
+.discover-strip,
+.discover-source-tabs,
+.discover-tabs {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: contain;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.discover-strip::-webkit-scrollbar,
+.discover-source-tabs::-webkit-scrollbar,
+.discover-tabs::-webkit-scrollbar {
+  display: none;
+}
+.discover-strip-row,
+.discover-playlist-rows {
+  overscroll-behavior-x: contain;
+}
+
+
+/* ── v11 unified plugin chrome: cleaner tabs, menus, and settings ─────── */
+.plugin-tabs {
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  height: 48px;
+  margin: 4px 16px 8px;
+  padding: 4px;
+  border-radius: 16px;
+  background-color: var(--grouped-card);
+  border: 1px solid var(--separator);
+  box-shadow: var(--md-shadow-1);
+}
+
+.plugin-tab {
+  flex: 1;
+  height: 38px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 12px;
+  background-color: transparent;
+}
+
+.plugin-tab.selected {
+  background-color: var(--selection-fill);
+  box-shadow: none;
+}
+
+.plugin-tab-text {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+}
+
+.plugin-tab.selected .plugin-tab-text {
+  color: var(--md-primary);
+  font-weight: 700;
+}
+
+.plugin-top {
+  padding-top: 4px;
+  height: 52px;
+}
+
+.plugin-top-title {
+  font-size: 25px;
+  line-height: 31px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.plugin-status-pill--off {
+  background-color: var(--control-fill);
+}
+
+.plugin-status-pill--off .plugin-status-dot {
+  background-color: var(--md-outline);
+}
+
+.plugin-status-pill--off .plugin-status-text {
+  color: var(--md-on-surface-variant);
+}
+
+/* Voice sub tabs match the top segmented control. */
+.miot-app .voice-hero {
+  margin: 4px 16px 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--separator);
+  box-shadow: var(--md-shadow-1);
+  align-items: center;
+}
+
+.miot-app .voice-hero-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.miot-app .voice-section-nav {
+  margin: 0 16px 10px;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 14px;
+  background-color: var(--grouped-card);
+  border: 1px solid var(--separator);
+  box-shadow: var(--md-shadow-1);
+}
+
+.miot-app .voice-section-nav-item {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 4px;
+  gap: 5px;
+  border-radius: 10px;
+  background-color: transparent;
+}
+
+.miot-app .voice-section-nav-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.miot-app .voice-section-nav-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+}
+
+.miot-app .voice-section-nav-item.active {
+  background-color: var(--selection-fill);
+}
+
+.miot-app .voice-section-nav-item.active .voice-section-nav-title {
+  color: var(--md-primary);
+  font-weight: 700;
+}
+
+/* Settings menu: calm grouped list instead of rainbow tiles. */
+.settings-menu {
+  padding: 8px 16px 108px;
+}
+
+.settings-menu-section {
+  margin-top: 16px;
+}
+
+.settings-menu-group-label {
+  margin: 0 4px 8px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--secondary-label);
+}
+
+.settings-menu-group {
+  border-radius: 16px;
+  border: 1px solid var(--separator);
+  box-shadow: var(--md-shadow-1);
+  background-color: var(--grouped-card);
+}
+
+.category {
+  min-height: 64px;
+  padding: 0 14px;
+  gap: 12px;
+}
+
+.miot-app .settings-nav-content {
+  padding: 12px 0;
+  gap: 10px;
+}
+
+.miot-app .settings-nav-icon,
+.miot-app.dark .settings-nav-icon--device,
+.miot-app.dark .settings-nav-icon--playback,
+.miot-app.dark .settings-nav-icon--ai,
+.miot-app.dark .settings-nav-icon--toolbox,
+.miot-app .settings-nav-icon--device,
+.miot-app .settings-nav-icon--playback,
+.miot-app .settings-nav-icon--ai,
+.miot-app .settings-nav-icon--toolbox {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--selection-fill);
+}
+
+.miot-app .settings-nav-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.miot-app .settings-nav-subtitle {
+  font-size: 12px;
+  line-height: 16px;
+  margin-top: 2px;
+}
+
+/* Sub-page toolbar: left title + circular back button, matching the root header. */
+.miot-app .settings-page .settings-toolbar {
+  height: 52px;
+  min-height: 52px;
+  padding-top: 2px;
+  gap: 8px;
+}
+
+.miot-app .settings-toolbar .sl-button-icon {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  background-color: var(--control-fill);
+}
+
+.miot-app .settings-toolbar .page-title,
+.miot-app.narrow .settings-toolbar .page-title {
+  flex: 1;
+  text-align: left;
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.config-save-status {
+  width: auto;
+  max-width: 76px;
+  font-size: 11.5px;
+  color: var(--secondary-label);
+}
+
+/* Shared settings cards / rows / controls. */
+.miot-app .miot-section {
+  margin-bottom: 16px;
+  padding: 0 16px;
+}
+
+.miot-app .section-heading {
+  padding: 14px 4px 6px;
+}
+
+.miot-app .section-heading-copy .section-title,
+.miot-app .voice-panel .section-title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--secondary-label);
+}
+
+.miot-app .miot-card {
+  border-radius: 16px;
+  border: 1px solid var(--separator);
+  box-shadow: var(--md-shadow-1);
+  background-color: var(--grouped-card);
+}
+
+.miot-app .setting-row-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.miot-app .setting-row-subtitle {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.miot-app .form-body {
+  padding: 12px 14px 6px;
+}
+
+.miot-app .field-label text,
+.miot-app .chat-field > text {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.miot-app .sl-input,
+.miot-app .sl-select {
+  border-radius: 12px;
+  border: 1px solid var(--separator);
+  background-color: var(--control-fill);
+}
+
+.miot-app .sl-button {
+  min-height: 40px;
+  border-radius: 999px;
+}
+
+.miot-app .sl-button-icon {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+}
+
+.miot-app .sl-button-filled {
+  background-color: var(--action-fill);
+}
+
+/* Auth tab strip inside device settings uses the same segmented language. */
+.miot-app .tab-strip {
+  gap: 2px;
+  padding: 12px 12px 4px;
+  border-bottom: 0;
+}
+
+.miot-app .tab-strip > .native-button {
+  height: 38px;
+  min-height: 38px;
+  border-radius: 10px;
+  background-color: transparent;
+}
+
+.miot-app .tab-strip > .active {
+  background-color: var(--selection-fill);
+}
+
+.miot-app .tab-strip > .active text {
+  color: var(--md-primary);
+  font-weight: 700;
+}
+
+.miot-app .sl-disclosure {
+  margin-bottom: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--separator);
+  background-color: var(--grouped-card);
+  box-shadow: var(--md-shadow-1);
+}
+
+.miot-app .disclosure-heading {
+  min-height: 56px;
+  padding: 10px 14px;
+  gap: 10px;
+}
+
+.miot-app .sl-disclosure-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background-color: var(--control-fill);
+}
+
+.miot-app .miot-card .empty-state {
+  min-height: 132px;
+  padding: 18px 12px;
+  gap: 8px;
+}
+
+.miot-app .ai-settings-intro,
+.miot-app .toolbox-target-card {
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--separator);
+  background-color: var(--grouped-card);
+  box-shadow: var(--md-shadow-1);
+}
+
+.miot-app .ai-settings-intro text {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--md-on-surface-variant);
+}
+
+.wide .plugin-tabs {
+  width: calc(100% - 56px);
+  max-width: 720px;
+  height: 48px;
+  margin: 8px auto 10px;
+}
+
+.wide .plugin-tab {
+  height: 38px;
+}
+
+
+/* ── v12 voice/commands cleanup + consistent form controls + play scroll ── */
+/* Unify typography and control geometry across settings pages. */
+.miot-app .sl-input,
+.miot-app .sl-select {
+  height: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--separator);
+  background-color: var(--control-fill);
+  font-size: 14px;
+}
+
+.miot-app .sl-select {
+  padding: 0 12px;
+}
+
+.miot-app .sl-button {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.miot-app .sl-button text {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.miot-app .sl-button-icon {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  padding: 0;
+}
+
+.miot-app .field {
+  margin-bottom: 12px;
+}
+
+.miot-app .field-label {
+  margin-bottom: 6px;
+}
+
+.miot-app .field-label text,
+.miot-app .chat-field > text {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--secondary-label);
+}
+
+.miot-app .field-help text {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--secondary-label);
+}
+
+.miot-app .card-title {
+  margin-bottom: 8px;
+}
+
+.miot-app .card-title text {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--secondary-label);
+}
+
+.miot-app .field-actions {
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Inline input + button rows stay on one baseline. */
+.miot-app .inline-fields {
+  align-items: center;
+  gap: 8px;
+}
+
+.miot-app .inline-fields > .sl-input,
+.miot-app .inline-fields > .sl-number-field,
+.miot-app .inline-fields > .sl-select-wrap {
+  flex: 1 1 150px;
+  width: auto;
+  min-width: 0;
+}
+
+.miot-app .inline-fields > .sl-button {
+  flex-shrink: 0;
+  height: 44px;
+  min-height: 44px;
+}
+
+.miot-app .webhook-fields > .sl-input {
+  flex: 1 1 calc(50% - 4px);
+}
+
+.miot-app .webhook-fields > .sl-button {
+  flex: 1 1 100%;
+  width: 100%;
+  height: 44px;
+}
+
+/* Collapsible rows look like actual menu buttons, not loose text. */
+.miot-app .advanced-toggle {
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background-color: var(--control-fill);
+}
+
+.miot-app .advanced-toggle text {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--md-primary);
+}
+
+.miot-app .collapsed-summary {
+  padding: 8px 0 2px;
+}
+
+/* Each voice command group becomes its own tidy sub-card. */
+.miot-app .voice-command-list {
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.miot-app .voice-command-group {
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+  background-color: var(--md-surface-container-low);
+}
+
+.miot-app .voice-command-header {
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.miot-app .voice-command-header > view:not(.command-param):not(.sl-switch) {
+  flex: 1;
+  min-width: 0;
+}
+
+.miot-app .voice-command-header text {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+
+.miot-app .command-param {
+  flex: none;
+  max-width: 45%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--control-fill);
+}
+
+.miot-app .command-param text {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--secondary-label);
+}
+
+.miot-app .command-keywords {
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.miot-app .command-keyword {
+  min-height: 28px;
+  padding: 0 4px 0 10px;
+  gap: 2px;
+  border-radius: 999px;
+  background-color: var(--selection-fill);
+  align-items: center;
+}
+
+.miot-app .command-keyword > view {
+  justify-content: center;
+}
+
+.miot-app .command-keyword text {
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--md-primary);
+}
+
+.miot-app .command-keyword > .native-button {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+.miot-app .command-add-row {
+  align-items: center;
+  gap: 8px;
+}
+
+.miot-app .command-add-row > .sl-input {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  height: 44px;
+}
+
+.miot-app .command-add-row > .sl-button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background-color: var(--selection-fill);
+  flex-shrink: 0;
+}
+
+/* Custom command editor: clean inset panel with evenly spaced action cards. */
+.miot-app .custom-command-summary text {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--secondary-label);
+}
+
+.miot-app .custom-command-editor {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+  background-color: var(--md-surface-container-low);
+}
+
+.miot-app .custom-action-row {
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid var(--separator);
+  border-radius: 12px;
+  background-color: var(--grouped-card);
+}
+
+.miot-app .custom-action-head {
+  align-items: center;
+  gap: 8px;
+}
+
+.miot-app .custom-action-head > .sl-select-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.miot-app .custom-action-head > .sl-button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  flex: none;
+}
+
+.miot-app .custom-action-row > .sl-input,
+.miot-app .custom-action-row > .sl-select-wrap,
+.miot-app .custom-action-row > .sl-number-field {
+  width: 100%;
+}
+
+.miot-app .result-pre {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: var(--control-fill);
+}
+
+.miot-app .result-pre text {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--md-on-surface-variant);
+}
+
+/* Webhook / memory / list rows align their trailing icon buttons at 44px. */
+.miot-app .list-item {
+  padding: 10px 8px 10px 12px;
+  gap: 8px;
+}
+
+.miot-app .list-item-title text {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--md-on-surface);
+}
+
+.miot-app .list-item-subtitle text {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--secondary-label);
+}
+
+.miot-app .sub-panel {
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--separator);
+  background-color: var(--md-surface-container-low);
+}
+
+.miot-app .sl-disclosure {
+  box-shadow: none;
+}
+
+/* Play page scrolling: remove the touch-action lock that swallowed gestures. */
+.miot-app {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+
+.discover-page,
+.discover-feed,
+.discover-subview,
+.discover-scroll {
+  overflow-x: hidden;
+  overscroll-behavior-x: auto;
+  overscroll-behavior-y: auto;
+}
+
+.discover-scroll {
+  touch-action: auto;
+}
+
+.discover-strip,
+.discover-source-tabs,
+.discover-tabs {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  touch-action: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.discover-strip-row,
+.discover-playlist-rows {
+  overscroll-behavior-x: auto;
+}
+
+
+/* ── v13 anchored device-switch dropdown (matches main app homepage) ──── */
+.modal-mask.device-picker-overlay {
+  padding: 0;
+  background-color: transparent;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.device-picker-overlay .modal-card {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  gap: 0;
+  border-radius: 16px;
+  border: 1px solid var(--separator);
+  box-shadow: var(--md-shadow-3);
+  background-color: transparent;
+  overflow: hidden;
+}
+
+.device-picker-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 12px 10px 6px 14px;
+}
+
+.device-picker-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+
+.miot-app .device-picker-close {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  background-color: var(--control-fill);
+}
+
+.device-picker-search {
+  flex-shrink: 0;
+  padding: 2px 10px 8px;
+}
+
+.device-picker-search .sl-input {
+  height: 40px;
+  min-height: 40px;
+  border-radius: 12px;
+}
+
+.device-picker-options {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 2px 8px 8px;
+}
+
+.device-picker-row {
+  flex-direction: row;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 10px;
+  gap: 10px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.device-picker-row + .device-picker-row {
+  margin-top: 2px;
+}
+
+.device-picker-row:active {
+  opacity: 0.72;
+}
+
+.device-picker-row--selected {
+  background-color: var(--selection-fill);
+}
+
+.device-picker-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--md-primary);
+  flex: none;
+}
+
+.device-picker-icon--manage {
+  background-color: var(--md-outline);
+}
+
+.device-picker-copy {
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+
+.device-picker-name {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.device-picker-sub {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--secondary-label);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.device-picker-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--md-primary);
+  flex: none;
+}
+
+.device-picker-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--secondary-label);
 }

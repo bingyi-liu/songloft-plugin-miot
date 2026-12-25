@@ -14,6 +14,8 @@ function isLoopbackUrl(url: string): boolean {
 }
 
 /** buildSongURL 的选项。baseUrl 见 buildSongURL 的 @param 说明。 */
+export type DeviceAudioFormat = 'inherit' | 'mp3_128' | 'mp3_320' | 'flac' | 'flac24bit';
+
 export interface PlaybackURLOptions {
   forceMp3?: boolean;
   radioForceMp3?: boolean;
@@ -22,6 +24,42 @@ export interface PlaybackURLOptions {
   speed?: number;
   playSession?: string;
   baseUrl?: string;
+  /** 按设备型号指定的音频格式；显式值优先于全局 force_mp3 / normalize。 */
+  deviceFormat?: DeviceAudioFormat;
+}
+
+/**
+ * 解析实际生效的格式选项：设备型号设置优先于全局转码开关。
+ * 显式设备格式走「音源侧」：只传 source_quality，让音源直接返回对应格式的播放链接，
+ * 不附加 format/quality（服务端转码）参数。
+ */
+export function resolveAudioFormatPreference(options?: PlaybackURLOptions): {
+  sourceQuality: string;
+  forceMp3: boolean;
+  forceFlac: boolean;
+  bitrate: number;
+  normalize: boolean;
+} {
+  const pref = options?.deviceFormat;
+  if (pref === 'mp3_128') {
+    return { sourceQuality: '128k', forceMp3: false, forceFlac: false, bitrate: 0, normalize: false };
+  }
+  if (pref === 'mp3_320') {
+    return { sourceQuality: '320k', forceMp3: false, forceFlac: false, bitrate: 0, normalize: false };
+  }
+  if (pref === 'flac') {
+    return { sourceQuality: 'flac', forceMp3: false, forceFlac: false, bitrate: 0, normalize: false };
+  }
+  if (pref === 'flac24bit') {
+    return { sourceQuality: 'flac24bit', forceMp3: false, forceFlac: false, bitrate: 0, normalize: false };
+  }
+  return {
+    sourceQuality: '',
+    forceMp3: !!options?.forceMp3,
+    forceFlac: false,
+    bitrate: 0,
+    normalize: !!options?.normalize,
+  };
 }
 
 /**
@@ -33,7 +71,7 @@ export interface PlaybackURLOptions {
  */
 export function playbackOptionsOf(
   config: { force_mp3?: boolean; radio_force_mp3?: boolean; volume_normalize?: boolean },
-  extra?: { seekSeconds?: number; speed?: number; playSession?: string },
+  extra?: { seekSeconds?: number; speed?: number; playSession?: string; deviceFormat?: DeviceAudioFormat },
 ): PlaybackURLOptions {
   return {
     forceMp3: !!config.force_mp3,
@@ -42,6 +80,7 @@ export function playbackOptionsOf(
     seekSeconds: extra?.seekSeconds,
     speed: extra?.speed,
     playSession: extra?.playSession,
+    deviceFormat: extra?.deviceFormat,
   };
 }
 
@@ -110,14 +149,24 @@ export class URLBuilder {
     const separator = playPath.includes('?') ? '&' : '?';
     let url = serverHost + playPath + separator + 'access_token=' + accessToken;
     if (options?.playSession) url += '&play_session=' + encodeURIComponent(options.playSession);
-    if (!radioForceMp3 && options?.forceMp3) {
-      url += '&format=mp3';
-    }
-    // 音量均衡：服务端 loudnorm 滤镜统一音量，需要转码（未指定 format 时服务端默认 mp3）。
-    if (!radioForceMp3 && options?.normalize) {
-      url += '&normalize=1';
-      if (!options?.forceMp3) {
-        url += '&format=mp3';
+    if (!radioForceMp3) {
+      const fmt = resolveAudioFormatPreference(options);
+      if (fmt.sourceQuality) {
+        url += '&source_quality=' + encodeURIComponent(fmt.sourceQuality);
+      } else {
+        if (fmt.forceMp3) {
+          url += '&format=mp3';
+          if (fmt.bitrate > 0) url += '&quality=' + fmt.bitrate;
+        } else if (fmt.forceFlac) {
+          url += '&format=flac';
+        }
+        // 音量均衡：服务端 loudnorm 滤镜统一音量，需要转码（未指定 format 时服务端默认 mp3）。
+        if (fmt.normalize) {
+          url += '&normalize=1';
+          if (!fmt.forceMp3 && !fmt.forceFlac) {
+            url += '&format=mp3';
+          }
+        }
       }
     }
     // 起播位置：整数秒，避免小数点掺进上述「& 被替换成空格后按 k=v 还原」的解析。
@@ -145,5 +194,34 @@ export class URLBuilder {
     }
 
     return url;
+  }
+
+  /**
+   * 构造后端 prefetch 路径（不带 host / token，由 callHostAPI 补本机 API 地址）。
+   * 查询参数必须与实际播放 URL 的转码选项完全一致，否则预热产物缓存键对不上。
+   */
+  static buildPrefetchPath(song: { url?: string; type?: string }, options?: PlaybackURLOptions): string {
+    const songUrl = song?.url || '';
+    if (!songUrl || songUrl.startsWith('http://') || songUrl.startsWith('https://')) return '';
+    const radioForceMp3 = !!options?.radioForceMp3 && song.type === 'radio';
+    const separator = songUrl.includes('?') ? '&' : '?';
+    let path = songUrl + separator + 'prefetch=1';
+    if (radioForceMp3) return path;
+    const fmt = resolveAudioFormatPreference(options);
+    if (fmt.sourceQuality) {
+      path += '&source_quality=' + encodeURIComponent(fmt.sourceQuality);
+      return path;
+    }
+    if (fmt.forceMp3) {
+      path += '&format=mp3';
+      if (fmt.bitrate > 0) path += '&quality=' + fmt.bitrate;
+    } else if (fmt.forceFlac) {
+      path += '&format=flac';
+    }
+    if (fmt.normalize) {
+      path += '&normalize=1';
+      if (!fmt.forceMp3 && !fmt.forceFlac) path += '&format=mp3';
+    }
+    return path;
   }
 }

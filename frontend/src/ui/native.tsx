@@ -633,13 +633,7 @@ export function SlSelect({
               style={anchor || undefined}
               catchtap={() => {}}
             >
-              <PopupMaterial
-                captureTarget={
-                  navigation.page === "settings"
-                    ? "miot-settings-content"
-                    : "miot-main-content"
-                }
-              />
+              <PopupMaterial captureTarget="miot-main-content" />
               {!anchor && (
                 <text className="section-title">
                   {props["aria-label"] || placeholder}

@@ -73,6 +73,17 @@ export function progressGroupScope(groupId: string): string {
   return 'progress:' + groupId;
 }
 
+function normalizeDeviceAudioFormats(input: unknown): Record<string, 'mp3_128' | 'mp3_320' | 'flac' | 'flac24bit'> {
+  const out: Record<string, 'mp3_128' | 'mp3_320' | 'flac' | 'flac24bit'> = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const [rawKey, rawValue] of Object.entries(input as Record<string, unknown>)) {
+    const key = rawKey.trim().toUpperCase();
+    if (!key) continue;
+    if (rawValue === 'mp3_128' || rawValue === 'mp3_320' || rawValue === 'flac' || rawValue === 'flac24bit') out[key] = rawValue;
+  }
+  return out;
+}
+
 /** 默认插件配置 */
 function defaultPluginConfig(): PluginConfig {
   return {
@@ -86,6 +97,7 @@ function defaultPluginConfig(): PluginConfig {
     scheduled_tasks_enabled: false,
     force_mp3: false,
     radio_force_mp3: false,
+    device_audio_formats: {},
     volume_normalize: false,
     song_transition_offset: 0,
     external_search_enabled: false,
@@ -95,7 +107,7 @@ function defaultPluginConfig(): PluginConfig {
     external_search_playlist_id: '',
     external_search_timeout: 6,
     external_search_no_import: false,
-    search_priority: 'parallel',
+    search_priority: 'external_first',
     song_match_threshold: 70,
     indicator_light_enabled: true,
     default_cover_id: '1732418460076477549',
@@ -107,7 +119,7 @@ function defaultPluginConfig(): PluginConfig {
     play_announcement_wait_mode: 'auto',
     play_announcement_delay: 3,
     play_announcement_scope: 'voice',
-    conversation_poll_interval: 2,
+    conversation_poll_interval: 1,
     debug_log_enabled: false,
     smart_resume_timeout: 30,
     hourly_chime_resume_enabled: false,
@@ -156,14 +168,28 @@ export class ConfigManager {
   private playlistProgressCache: Promise<PlaylistProgressStore> | null = null;
   private playlistProgressWrite: Promise<void> = Promise.resolve();
 
+  // 语音热路径（每条识别文本都会读）内存缓存：chat/ai/内置口令/自定义口令。
+  // 同样缓存 in-flight Promise + 写穿透；读取返回克隆，避免调用方原地修改污染缓存。
   private chatConfigWrite: Promise<unknown> = Promise.resolve();
+  private chatConfigCache: Promise<ChatConfig> | null = null;
+  private voiceCommandsCache: Promise<VoiceCommand[]> | null = null;
+  private customVoiceCommandsCache: Promise<VoiceCommand[]> | null = null;
+  private aiConfigCache: Promise<AIConfig> | null = null;
 
   async getChatConfig(): Promise<ChatConfig> {
     await this.chatConfigWrite.catch(() => { });
-    const raw = await songloft.storage.get('chat_config_v1');
-    if (!raw) return validateChatConfig({});
-    try { return readChatConfig(JSON.parse(raw as string)); }
-    catch { throw new Error('AI 对话配置损坏，原配置已保留'); }
+    if (!this.chatConfigCache) {
+      this.chatConfigCache = (async () => {
+        const raw = await songloft.storage.get('chat_config_v1');
+        if (!raw) return validateChatConfig({});
+        try { return readChatConfig(JSON.parse(raw as string)); }
+        catch { throw new Error('AI 对话配置损坏，原配置已保留'); }
+      })().catch(error => {
+        this.chatConfigCache = null;
+        throw error;
+      });
+    }
+    return JSON.parse(JSON.stringify(await this.chatConfigCache)) as ChatConfig;
   }
 
   saveChatConfig(updates: Partial<ChatConfig>): Promise<ChatConfig> {
@@ -172,6 +198,7 @@ export class ConfigManager {
       const current = raw ? readChatConfig(JSON.parse(raw as string)) : DEFAULT_CHAT_CONFIG;
       const next = validateChatConfig(updates, current);
       await songloft.storage.set('chat_config_v1', JSON.stringify(next));
+      this.chatConfigCache = Promise.resolve(next);
       return next;
     });
     this.chatConfigWrite = pending;
@@ -214,6 +241,7 @@ export class ConfigManager {
     merged.voice_memory_enabled = stored.voice_memory_enabled !== false;
     merged.voice_memory_max_records = normalizeMemoryMaxRecords(stored.voice_memory_max_records);
     merged.external_search_sources = this.normalizeSearchSources(merged);
+    merged.device_audio_formats = normalizeDeviceAudioFormats((merged as any).device_audio_formats);
     return merged;
   }
 
@@ -705,8 +733,7 @@ export class ConfigManager {
     await this.save(STORAGE_KEY_PLAY_LOCAL_SONG_MIGRATED, true);
   }
 
-  /** 获取语音口令配置，存储为空时回退到默认口令 */
-  async getVoiceCommands(): Promise<VoiceCommand[]> {
+  private async loadVoiceCommands(): Promise<VoiceCommand[]> {
     const commands = await this.load<VoiceCommand[]>(STORAGE_KEY_VOICE_COMMANDS, []);
     if (commands.length === 0) {
       return getDefaultVoiceCommands();
@@ -721,6 +748,17 @@ export class ConfigManager {
     return missing.length > 0 ? [...commands, ...missing] : commands;
   }
 
+  /** 获取语音口令配置（内存热缓存；存储为空时回退到默认口令） */
+  async getVoiceCommands(): Promise<VoiceCommand[]> {
+    if (!this.voiceCommandsCache) {
+      this.voiceCommandsCache = this.loadVoiceCommands().catch(error => {
+        this.voiceCommandsCache = null;
+        throw error;
+      });
+    }
+    return JSON.parse(JSON.stringify(await this.voiceCommandsCache)) as VoiceCommand[];
+  }
+
   async migrateRandomPlaybackKeywords(): Promise<void> {
     if (await this.load(STORAGE_KEY_RANDOM_PLAYBACK_MIGRATED, false)) return;
     const commands = await this.load<VoiceCommand[]>(STORAGE_KEY_VOICE_COMMANDS, []);
@@ -733,31 +771,55 @@ export class ConfigManager {
     await this.save(STORAGE_KEY_RANDOM_PLAYBACK_MIGRATED, true);
   }
 
-  /** 保存语音口令配置 */
+  /** 保存语音口令配置（写穿透更新缓存） */
   async saveVoiceCommands(commands: VoiceCommand[]): Promise<void> {
-    await this.save(STORAGE_KEY_VOICE_COMMANDS, commands);
+    const snapshot = JSON.parse(JSON.stringify(commands)) as VoiceCommand[];
+    await this.save(STORAGE_KEY_VOICE_COMMANDS, snapshot);
+    // 缓存保存后的完整列表（与读取口径一致：空表回退默认、补齐缺失默认口令）
+    const defaults = getDefaultVoiceCommands();
+    const seen = new Set(snapshot.map(c => `${c.type}::${c.param ?? ''}`));
+    const missing = defaults.filter(d => !seen.has(`${d.type}::${d.param ?? ''}`));
+    this.voiceCommandsCache = Promise.resolve(snapshot.length === 0
+      ? defaults
+      : (missing.length > 0 ? [...snapshot, ...missing] : snapshot));
   }
 
-  /** 获取自定义语音口令（一句口令触发一串动作） */
+  /** 获取自定义语音口令（一句口令触发一串动作，内存热缓存） */
   async getCustomVoiceCommands(): Promise<VoiceCommand[]> {
-    return this.load<VoiceCommand[]>(STORAGE_KEY_CUSTOM_VOICE_COMMANDS, []);
+    if (!this.customVoiceCommandsCache) {
+      this.customVoiceCommandsCache = this.load<VoiceCommand[]>(STORAGE_KEY_CUSTOM_VOICE_COMMANDS, []).catch(error => {
+        this.customVoiceCommandsCache = null;
+        throw error;
+      });
+    }
+    return JSON.parse(JSON.stringify(await this.customVoiceCommandsCache)) as VoiceCommand[];
   }
 
-  /** 保存自定义语音口令（整表覆盖；与内置 voice_commands 互不影响） */
+  /** 保存自定义语音口令（整表覆盖；写穿透更新缓存） */
   async saveCustomVoiceCommands(commands: VoiceCommand[]): Promise<void> {
-    await this.save(STORAGE_KEY_CUSTOM_VOICE_COMMANDS, commands);
+    const snapshot = JSON.parse(JSON.stringify(commands)) as VoiceCommand[];
+    await this.save(STORAGE_KEY_CUSTOM_VOICE_COMMANDS, snapshot);
+    this.customVoiceCommandsCache = Promise.resolve(snapshot);
   }
 
   // ===== AI 配置 =====
 
-  /** 获取 AI 配置 */
+  /** 获取 AI 配置（内存热缓存） */
   async getAIConfig(): Promise<AIConfig> {
-    return this.load<AIConfig>(STORAGE_KEY_AI_CONFIG, defaultAIConfig());
+    if (!this.aiConfigCache) {
+      this.aiConfigCache = this.load<AIConfig>(STORAGE_KEY_AI_CONFIG, defaultAIConfig()).catch(error => {
+        this.aiConfigCache = null;
+        throw error;
+      });
+    }
+    return JSON.parse(JSON.stringify(await this.aiConfigCache)) as AIConfig;
   }
 
-  /** 保存 AI 配置 */
+  /** 保存 AI 配置（写穿透更新缓存） */
   async saveAIConfig(config: AIConfig): Promise<void> {
-    await this.save(STORAGE_KEY_AI_CONFIG, config);
+    const snapshot = JSON.parse(JSON.stringify(config)) as AIConfig;
+    await this.save(STORAGE_KEY_AI_CONFIG, snapshot);
+    this.aiConfigCache = Promise.resolve(snapshot);
   }
 
   // ===== 定时任务 =====

@@ -44,8 +44,6 @@ interface DeviceMonitorState {
   isRunning: boolean;
   /** 连续失败时的退避间隔；成功后归零。 */
   retryDelayMs: number;
-  /** 成功但没有新对话时的退避间隔；新消息到达后归零。 */
-  idleDelayMs: number;
   nextPollAt: number;
 }
 
@@ -145,9 +143,12 @@ export class ConversationMonitor {
       // getConfig 可能耗时，其间若被 stop()，则放弃启动
       if (!this.isCurrent(generation)) return;
 
-      const configuredInterval = Number(config.conversation_poll_interval ?? 2);
+      // 对话接口是小米非公开云端接口，没有官方公布的频率上限。社区实践
+      // （xiaomusic 强制 ≥1s、EchoRosetta 默认 1s、xiaogpt 正常 3s）与限流风险
+      // 取交集：连续轮询硬下限 1 秒，禁止亚秒级高频；默认 1 秒。
+      const configuredInterval = Number(config.conversation_poll_interval ?? 1);
       const intervalSec = Number.isFinite(configuredInterval)
-        ? Math.max(1, Math.min(30, configuredInterval)) : 2;
+        ? Math.max(1, Math.min(30, configuredInterval)) : 1;
       this.pollInterval = intervalSec * 1000;
       const chatRevision = this.chatRevision;
       const chatConfig = await this.configManager.getChatConfig?.().catch(() => null);
@@ -350,7 +351,6 @@ export class ConversationMonitor {
         primed: false,
         isRunning: true,
         retryDelayMs: 0,
-        idleDelayMs: 0,
         nextPollAt: 0,
       });
       songloft.log.info(`[ConversationMonitor] Device added to monitoring: ${dev.deviceName} (${key})`);
@@ -411,10 +411,10 @@ export class ConversationMonitor {
   }
 
   private deferIdlePoll(dm: DeviceMonitorState): void {
-    // 用户主动设置的大间隔仍是下限，退避不能反而提高请求频率。
-    const maxIdleDelayMs = Math.max(this.chatEnabled ? 2000 : 5000, this.pollInterval);
-    dm.idleDelayMs = Math.min(maxIdleDelayMs, Math.max(this.pollInterval * 2, dm.idleDelayMs * 2));
-    dm.nextPollAt = Date.now() + dm.idleDelayMs;
+    // 无新对话时严格按用户配置的间隔轮询：旧实现的 2x/5s 退避会把默认 1s
+    // 拉长到数秒，直接拖慢「拿到文本 → 停止官方回答」的响应。
+    // 只有失败才退避（deferFailedPoll）。
+    dm.nextPollAt = Date.now() + this.pollInterval;
   }
 
   /**
@@ -504,7 +504,6 @@ export class ConversationMonitor {
       return;
     }
 
-    dm.idleDelayMs = 0;
 
     newMessages.sort((a, b) => a.message.timestamp_ms - b.message.timestamp_ms);
     // 更新最后时间戳
@@ -528,7 +527,6 @@ export class ConversationMonitor {
       this.webhookQueue.push(() => this.triggerWebhooks(dm.accountId, dm.deviceId, dm.deviceName, newMessages, () => this.isCurrent(generation, dm)));
       void this.drainWebhooks();
     } else songloft.log.warn('[ConversationMonitor] webhook queue full, delivery skipped');
-    if (this.isCurrent(generation, dm)) dm.nextPollAt = Date.now() + this.pollInterval;
   }
 
   private async drainWebhooks(): Promise<void> {

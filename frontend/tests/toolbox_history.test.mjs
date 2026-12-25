@@ -1,6 +1,8 @@
 import { readSetup } from "./setup-source.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
@@ -15,7 +17,7 @@ const compile = (source) =>
     },
   }).outputText;
 const apiSource = compile(read("api.ts"));
-const storeSource = compile(read("store.ts"));
+const srcDir = fileURLToPath(new URL("../src/", import.meta.url));
 const pageSource = compile(
   readSetup("views/settings/ToolboxSettings.vue") +
     "\nexport { text, sendText, repeatText };",
@@ -101,18 +103,27 @@ function toolbox({
       throw new Error(name);
     },
   });
-  const store = {};
-  vm.runInNewContext(storeSource, {
-    ...context,
-    exports: store,
-    require: (name) => {
+  const storeModules = new Map();
+  function loadStoreModule(file) {
+    if (storeModules.has(file)) return storeModules.get(file);
+    const exports = {};
+    storeModules.set(file, exports);
+    const source = compile(readFileSync(file, "utf8"));
+    const fn = vm.runInNewContext(`(function(require, exports){${source}})`, context);
+    fn((name) => {
       if (name === "@vue/reactivity" || name === "../../page-state") return vue;
       if (name === "@songloft/lynx-plugin-sdk") return sdk;
-      if (name === "./socket") return { PluginSocket: webSocket };
-      if (name === "./api") return api;
+      if (name === "./socket" || name === "../socket") return { PluginSocket: webSocket };
+      if (name === "./api" || name === "../api") return api;
+      if (name.startsWith(".")) {
+        const base = resolve(dirname(file), name);
+        return loadStoreModule(base.endsWith(".ts") ? base : `${base}.ts`);
+      }
       throw new Error(`unexpected dependency: ${name}`);
-    },
-  });
+    }, exports);
+    return exports;
+  }
+  const store = loadStoreModule(resolve(srcDir, "store.ts"));
   store.state.currentAccountId = "account";
   store.state.currentDeviceId = "device";
   store.state.devices = [

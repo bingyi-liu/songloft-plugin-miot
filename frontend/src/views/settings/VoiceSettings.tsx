@@ -253,9 +253,7 @@ const pageState = {
       disposed = false,
       stopLifecycle = () => {};
     const conversationVisible = () =>
-      hostVisible &&
-      navigation.page === 'settings' &&
-      navigation.settingsCategory === 'voice';
+      hostVisible && navigation.tab === 'voice';
     function syncSourceDrafts(): void {
       for (const source of Array.isArray(state.config.external_search_sources)
         ? state.config.external_search_sources
@@ -1120,6 +1118,27 @@ export default function VoiceSettings(props: any) {
   const vm = usePageState(pageState, props);
   return (
     <>
+      <NativeView className="voice-hero">
+        <NativeView className="voice-wave">
+          <view className="voice-wave-bar" style={{ height: '8px' }} />
+          <view className="voice-wave-bar" style={{ height: '18px' }} />
+          <view className="voice-wave-bar" style={{ height: '26px' }} />
+          <view className="voice-wave-bar" style={{ height: '14px' }} />
+          <view className="voice-wave-bar" style={{ height: '22px' }} />
+          <view className="voice-wave-bar" style={{ height: '10px' }} />
+          <view className="voice-wave-bar" style={{ height: '16px' }} />
+        </NativeView>
+        <NativeView className="voice-hero-copy">
+          <text className="voice-hero-title">
+            {vm.state.config.conversation_monitor_enabled
+              ? '小爱音箱正在监听'
+              : '语音监听未开启'}
+          </text>
+          <text className="voice-hero-sub">
+            说「小爱同学」后跟口令，例如「播放晴天」「下一首」「调大音量」
+          </text>
+        </NativeView>
+      </NativeView>
       <VoiceSectionNav
         modelValue={vm.voicePanel}
         onUpdateModelValue={($event: any) => {
@@ -1176,8 +1195,8 @@ export default function VoiceSettings(props: any) {
                 ></SlInput>
                 <NativeView className="field-help">
                   <text>
-                    默认 2 秒，可设 1～30 秒。无新对话时逐步延长到 5
-                    秒，所设间隔超过 5 秒时保持该值；收到新对话后恢复所设间隔。
+                    默认 1 秒，可设 1～30 秒；1 秒为安全下限，不建议使用更短间隔。
+                    轮询接口为小米非公开接口，无新对话时也按设定间隔拉取，请求失败时自动退避。
                   </text>
                 </NativeView>
               </NativeView>
@@ -1325,10 +1344,13 @@ export default function VoiceSettings(props: any) {
               </NativeView>
             )}
           </NativeView>
+        </SectionCard>
+        <SectionCard
+          title="Webhook 回调"
+          icon="link"
+          description="对话命中后向外部地址发送回调。"
+        >
           <NativeView className="form-body">
-            <NativeView className="card-title">
-              <text>Webhook 回调</text>
-            </NativeView>
             <NativeView className="inline-fields webhook-fields">
               <SlInput
                 modelValue={vm.webhookName}
@@ -1655,15 +1677,13 @@ export default function VoiceSettings(props: any) {
               </NativeView>
             )}
           </NativeView>
-          <NativeView className="command-test-panel">
-            <NativeView>
-              <text>口令测试</text>
-            </NativeView>
-            <NativeView>
-              <text>
-                模拟当前所选设备收到语音口令，会实际执行匹配到的操作。
-              </text>
-            </NativeView>
+        </SectionCard>
+        <SectionCard
+          title="口令测试"
+          icon="play_arrow"
+          description="模拟当前所选设备收到语音口令，会实际执行匹配到的操作。"
+        >
+          <NativeView className="form-body">
             <NativeView className="inline-fields">
               <SlInput
                 modelValue={vm.commandTestQuery}
@@ -2357,7 +2377,7 @@ export default function VoiceSettings(props: any) {
               <NativeView className="field-help">
                 <text>
                   默认 70，越高越严格；支持同音字与中阿数字容错，无需开启
-                  AI。本地与外部歌曲都须达标；并行搜索等待两端后按匹配度选择，同分优先本地。该分数不是命中概率。
+                  AI。默认优先外部源（先直接搜外部源，未命中或失败再回退本地曲库）；并行搜索等待两端后按匹配度选择，同分优先本地。该分数不是命中概率。
                 </text>
               </NativeView>
             </NativeView>

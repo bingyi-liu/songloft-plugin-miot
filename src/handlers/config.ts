@@ -24,6 +24,17 @@ const SEARCH_PRIORITIES: SearchPriority[] = [
   'external_first',
 ];
 
+function normalizeDeviceAudioFormats(input: unknown): Record<string, 'mp3_128' | 'mp3_320' | 'flac' | 'flac24bit'> {
+  const out: Record<string, 'mp3_128' | 'mp3_320' | 'flac' | 'flac24bit'> = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const [rawKey, rawValue] of Object.entries(input as Record<string, unknown>)) {
+    const key = rawKey.trim().toUpperCase();
+    if (!key) continue;
+    if (rawValue === 'mp3_128' || rawValue === 'mp3_320' || rawValue === 'flac' || rawValue === 'flac24bit') out[key] = rawValue;
+  }
+  return out;
+}
+
 function normalizeSearchPriority(value: unknown): SearchPriority {
   return typeof value === 'string' &&
     SEARCH_PRIORITIES.includes(value as SearchPriority)
@@ -110,6 +121,7 @@ export function registerConfigHandlers(
           timezone: config.timezone,
           force_mp3: !!config.force_mp3,
           radio_force_mp3: !!config.radio_force_mp3,
+          device_audio_formats: normalizeDeviceAudioFormats(config.device_audio_formats),
           volume_normalize: !!config.volume_normalize,
           song_transition_offset: config.song_transition_offset ?? 0,
           external_search_enabled: !!config.external_search_enabled,
@@ -136,7 +148,7 @@ export function registerConfigHandlers(
             config.play_announcement_wait_mode || 'auto',
           play_announcement_delay: config.play_announcement_delay ?? 3,
           play_announcement_scope: config.play_announcement_scope || 'voice',
-          conversation_poll_interval: config.conversation_poll_interval ?? 2,
+          conversation_poll_interval: config.conversation_poll_interval ?? 1,
           debug_log_enabled: !!config.debug_log_enabled,
           smart_resume_timeout: config.smart_resume_timeout ?? 30,
           hourly_chime_resume_enabled: !!config.hourly_chime_resume_enabled,
@@ -240,6 +252,11 @@ export function registerConfigHandlers(
       // 更新 radio_force_mp3（电台转码）
       if (body.radio_force_mp3 !== undefined) {
         updates.radio_force_mp3 = !!body.radio_force_mp3;
+      }
+
+      // 更新按设备型号的音频格式映射（L05C -> mp3_320, L17A -> flac）
+      if (body.device_audio_formats !== undefined) {
+        updates.device_audio_formats = normalizeDeviceAudioFormats(body.device_audio_formats);
       }
 
       // 更新 volume_normalize（音量均衡）
@@ -409,7 +426,7 @@ export function registerConfigHandlers(
         const requestedInterval = Number(body.conversation_poll_interval);
         const val = Number.isFinite(requestedInterval)
           ? Math.max(1, Math.min(30, requestedInterval))
-          : 2;
+          : 1;
         updates.conversation_poll_interval = val;
       }
 

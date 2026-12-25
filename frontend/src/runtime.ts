@@ -1,9 +1,12 @@
 import { reactive, watch } from "@vue/reactivity";
 import { getGlobalProps, invokeHost, onPush } from "@songloft/lynx-plugin-sdk";
 import { resolveConfirm, state } from "./store";
-export type AppPage = "main" | "settings" | "player";
+export type AppPage = "main" | "player";
 export const navigation = reactive({
   page: "main" as AppPage,
+  tab: "play" as "play" | "voice" | "schedule" | "settings",
+  subviewOpen: false,
+  subviewBack: null as null | (() => void),
   hostVisible: true,
   pageHistory: [] as AppPage[],
   playerPage: 0,
@@ -33,7 +36,9 @@ export function canGoBack() {
     navigation.devicePickerOpen ||
     !!navigation.playerPopup ||
     navigation.editorOpen ||
+    navigation.subviewOpen ||
     !!navigation.settingsCategory ||
+    navigation.tab !== "play" ||
     navigation.page !== "main"
   );
 }
@@ -43,10 +48,16 @@ export function consumeBack() {
   else if (navigation.devicePickerOpen) navigation.devicePickerOpen = false;
   else if (navigation.playerPopup) navigation.playerPopup = "";
   else if (navigation.editorOpen) navigation.editorOpen = false;
+  else if (navigation.subviewOpen) {
+    const back = navigation.subviewBack;
+    navigation.subviewOpen = false;
+    navigation.subviewBack = null;
+    back?.();
+  }
   else if (navigation.settingsCategory) {
     navigation.settingsCategory = "";
-    if (navigation.page === "settings" && navigation.wideLayout) closePage();
-  } else if (navigation.page !== "main") closePage();
+  } else if (navigation.tab !== "play") navigation.tab = "play";
+  else if (navigation.page !== "main") closePage();
   else return false;
   return true;
 }

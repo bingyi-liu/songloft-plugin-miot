@@ -36,7 +36,7 @@ test('chat config concurrent partial writes are serialized and corrupt data is p
   assert.equal(value.enabled, true);
   assert.equal(value.model, 'separate');
   values.set('chat_config_v1', '{broken');
-  await assert.rejects(manager.getChatConfig(), /损坏/);
+  await assert.rejects(new ConfigManager().getChatConfig(), /损坏/);
   assert.equal(values.get('chat_config_v1'), '{broken');
 });
 test('memory keeps device scopes separate and serializes concurrent mutations', async (t) => {

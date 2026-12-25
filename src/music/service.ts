@@ -32,6 +32,7 @@ import type { OnlineSearchResult, SearchHint } from '../voicecmd/online_searcher
 import type { ConversationMessage, VoiceCommand, PlayMode, AIAnalysisResult, SearchPriority } from '../types';
 import { getDefaultVoiceCommands, isIntercomCommandType, PLAY_LOCAL_SONG_KEYWORD } from '../voicecmd/defaults';
 import { conversationQuery, traceConversation } from '../conversation/query';
+import { defaultMusicKind, fetchDefaultMusicSongs, type DefaultMusicKind } from './default_music';
 export { getDefaultVoiceCommands } from '../voicecmd/defaults';
 
 // ===== 类型定义 =====
@@ -52,6 +53,10 @@ interface MessageOptions {
   current?: () => boolean;
   /** 聊天会接手未匹配消息时，由聊天链路反馈失败。 */
   suppressAnalysisFailureHint?: () => boolean;
+  /** 语音快路径已发起打断，本请求不再重复发送停止指令。 */
+  preInterrupted?: boolean;
+  /** 调度器已完成的一次规则匹配结果，音乐服务直接复用，避免重复读口令表与匹配。 */
+  preclassifiedRule?: unknown;
 }
 
 interface CommandContext {
@@ -306,6 +311,30 @@ export class MusicCommandService {
    */
   private traceSearch?: (detail: string) => void;
   private isVoiceRequestCurrent?: () => boolean;
+  private voiceTakeoverStopped = false;
+
+  /** 每条语音请求最多发送一次停止指令（快路径已发则跳过）。 */
+  private async ensureStopForTakeover(accountId: string, deviceId: string): Promise<void> {
+    if (this.voiceTakeoverStopped) return;
+    this.voiceTakeoverStopped = true;
+    try {
+      await this.minaService.stopPlay(accountId, deviceId);
+    } catch (e) {
+      songloft.log.warn('[MusicCommandService] Failed to interrupt broadcast: ' + String(e));
+    }
+  }
+
+  /** 规则分类（一次读取同时给出固定控制/搜索类型与完整匹配结果），供语音调度器复用。 */
+  async classifyRule(query: string): Promise<{ fixed?: string; search: boolean; rule: MatchResult | null }> {
+    const rule = await this.matchRuleCommand(query);
+    const fixed = rule && FIXED_CONTROL_COMMAND_TYPES.has(rule.command.type) ? rule.command.type : undefined;
+    const search = !!rule && SEARCH_COMMAND_TYPES.has(rule.command.type);
+    return {
+      fixed,
+      search: search || (!fixed && defaultMusicKind(query) != null),
+      rule,
+    };
+  }
 
   async handleMessage(msg: ConversationMessage, options: MessageOptions = {}): Promise<boolean> {
     if (options.current) {
@@ -323,6 +352,7 @@ export class MusicCommandService {
   }
 
   private async processMessage(msg: ConversationMessage, options: MessageOptions): Promise<boolean> {
+    this.voiceTakeoverStopped = !!options.preInterrupted;
     // 从 AskMessage 中提取 query
     const query = this.extractQuery(msg);
     if (!query || query.trim() === '') {
@@ -345,7 +375,10 @@ export class MusicCommandService {
 
     // 控制与搜索命令共同匹配，避免控制词截走歌名/歌单名；胜出的控制仍先于 memory 和 AI 执行。
     songloft.log.info(`[MusicCommandService] [Rule] Matching query="${query}"`);
-    const ruleResult = await this.matchRuleCommand(query);
+    const hasPreclassified = Object.prototype.hasOwnProperty.call(options, 'preclassifiedRule');
+    const ruleResult = hasPreclassified
+      ? options.preclassifiedRule as MatchResult | null
+      : await this.matchRuleCommand(query);
     if (options.current?.() === false) return false;
     const fixedResult = ruleResult && FIXED_CONTROL_COMMAND_TYPES.has(ruleResult.command.type) ? ruleResult : null;
     if (fixedResult) {
@@ -354,6 +387,25 @@ export class MusicCommandService {
       if (options.current?.() === false) return false;
       await this.executeCommand(fixedResult, accountId, msg.device_id, query, { current: options.current, nativeReply: msg.message.response.answer[0]?.content });
       return true;
+    }
+
+    const searchResult = ruleResult && SEARCH_COMMAND_TYPES.has(ruleResult.command.type) ? ruleResult : null;
+    // 命中点歌/歌单/歌手规则后立刻停止官方回答，不等记忆查询与后续搜索。
+    if (searchResult) await this.ensureStopForTakeover(accountId, msg.device_id);
+
+    // 泛音乐口令（播放音乐/来点歌/热歌榜/每日推荐）：直接播榜单，跳过记忆与 AI 分析。
+    // 若“播放歌曲/放歌曲”没有跟歌名（默认规则空参数），也视为默认音乐，不再走空搜索。
+    const defaultPhrase = defaultMusicKind(query);
+    const bareRule = !searchResult || (
+      (searchResult.command.type === 'play_song' || searchResult.command.type === 'play_playlist')
+      && !String(searchResult.argument || '').trim()
+    );
+    const defaultKind = defaultPhrase && bareRule ? defaultPhrase : null;
+    if (defaultKind) {
+      traceConversation(msg, `默认音乐：${defaultKind === 'daily' ? '每日推荐' : '热歌榜'}`);
+      const played = await this.playDefaultMusic(defaultKind, accountId, msg.device_id);
+      if (played) return true;
+      songloft.log.warn(`[MusicCommandService] Default music unavailable kind=${defaultKind}, falling back`);
     }
 
     let memoryEnabled = false;
@@ -381,7 +433,7 @@ export class MusicCommandService {
 
     // 歌曲/歌单规则匹配
     songloft.log.info(`[MusicCommandService] [Rule] Matching search query="${query}"`);
-    const result = ruleResult && SEARCH_COMMAND_TYPES.has(ruleResult.command.type) ? ruleResult : null;
+    const result = searchResult;
     if (result) {
       traceConversation(msg, `点歌规则：${result.keyword}；参数：${result.argument}`);
       songloft.log.info(`[MusicCommandService] [Rule] → Matched search: type=${result.command.type} keyword="${result.keyword}" argument="${result.argument}"`);
@@ -397,7 +449,18 @@ export class MusicCommandService {
 
     songloft.log.info(`[MusicCommandService] [Rule] No search match found`);
 
-    // AI 兜底（如果启用）
+    // 未命中音乐规则的新对话（可能是向小爱提问）：先轻量挂起切歌/外部停止探测，
+    // 避免问答期间被误判为外部停止；这里只停定时器，不打断小爱原生回答。
+    // 若 AI 判定要接管执行，后续播放操作会清理挂起；否则由 resumeUnmatched 恢复。
+    const questionPm = this.playlistManagerMap.get(accountId, msg.device_id);
+    if (questionPm?.isPlaying()) {
+      songloft.log.info('[MusicCommandService] Question while playing, holding playback for resume');
+      (questionPm as { beginVoiceQuestionHold?: () => void }).beginVoiceQuestionHold?.();
+    }
+
+    // AI 兜底（如果启用）。分析期间不能先停音箱：像「现在几点」「今天天气」这类
+    // 小爱原生就能回答的请求必须让小爱完整播报，只有分析结果确实要接管播放/控制时
+    // 才打断官方回答。
     const aiConfig = await this.configManager.getAIConfig();
     if (aiConfig.enabled) {
       songloft.log.info(`[MusicCommandService] [AI] Analyzing query="${query}"`);
@@ -408,6 +471,9 @@ export class MusicCommandService {
         songloft.log.info(`[MusicCommandService] [AI] Done: action=${aiResult.action} confidence=${aiResult.confidence} params=${JSON.stringify(aiResult.params)}`);
         if (aiResult.confidence !== 'low' && aiResult.action !== 'unknown') {
           songloft.log.info(`[MusicCommandService] [AI] → Executing fallback (high confidence, action=${aiResult.action})`);
+          // 只有确定接管执行时才停止官方回答，避免问时间/天气等被中途截断。
+          await this.ensureStopForTakeover(accountId, msg.device_id);
+          if (options.current?.() === false) return false;
           const playedSong = await this.executeAIResult(aiResult, accountId, msg.device_id, { current: options.current, query, nativeReply: msg.message.response.answer[0]?.content });
           if (memoryEnabled && options.current?.() !== false && aiResult.action === 'play_song' && playedSong) {
             this.queueMemorySuccess(query, playedSong);
@@ -418,6 +484,8 @@ export class MusicCommandService {
       } else {
         songloft.log.info(`[MusicCommandService] [AI] → No fallback execution (analyze returned null)`);
         if (aiConfig.api_url && aiConfig.api_key && hasMusicRequestCue(query) && !options.suppressAnalysisFailureHint?.()) {
+          await this.ensureStopForTakeover(accountId, msg.device_id);
+          if (options.current?.() === false) return false;
           try {
             await this.minaService.textToSpeech(accountId, msg.device_id, '暂时没能识别这条指令，请再说一次', options.current);
           } catch (error) {
@@ -457,7 +525,11 @@ export class MusicCommandService {
 
   resumeUnmatched(accountId: string, deviceId: string): void {
     const manager = this.playlistManagerMap.get(accountId, deviceId);
-    if (this.enabled && manager?.isPlaying()) { manager.suspendForVoiceInteraction(); this.scheduleSmartResume(manager, accountId, deviceId); }
+    if (this.enabled && manager?.isPlaying()) {
+      manager.suspendForVoiceInteraction();
+      songloft.log.info('[MusicCommandService] Unmatched question while playing, scheduling smart resume');
+      this.scheduleSmartResume(manager, accountId, deviceId);
+    }
   }
 
   private async ensureMemoryInitialized(): Promise<void> {
@@ -631,11 +703,7 @@ export class MusicCommandService {
     this.cancelPendingResume(accountId, deviceId);
     pm.prepareForNewPlayback();
 
-    try {
-      await this.minaService.stopPlay(accountId, deviceId);
-    } catch (e) {
-      songloft.log.warn('[VoiceMemory] error fallback: failed to interrupt broadcast: ' + String(e));
-    }
+    await this.ensureStopForTakeover(accountId, deviceId);
 
     return pm;
   }
@@ -1497,11 +1565,7 @@ export class MusicCommandService {
     pm.prepareForNewPlayback();
 
     // 打断音箱当前播报（停止播放），不在此处播放 TTS 提示
-    try {
-      await this.minaService.stopPlay(accountId, deviceId);
-    } catch (e) {
-      songloft.log.warn('[MusicCommandService] Failed to interrupt broadcast: ' + String(e));
-    }
+    await this.ensureStopForTakeover(accountId, deviceId);
 
     const config = await this.configManager.getConfig();
     const artistTitle = artist ? undefined : this.localArtistTitle(songName);
@@ -1606,11 +1670,7 @@ export class MusicCommandService {
 
     pm.prepareForNewPlayback();
 
-    try {
-      await this.minaService.stopPlay(accountId, deviceId);
-    } catch (e) {
-      songloft.log.warn('[MusicCommandService] Failed to interrupt broadcast: ' + String(e));
-    }
+    await this.ensureStopForTakeover(accountId, deviceId);
 
     if (!(await this.indexingManager.waitForReady(INDEX_READY_WAIT_MS))) {
       if (current?.() === false) return null;
@@ -1646,6 +1706,33 @@ export class MusicCommandService {
       songName: currentSong?.title || cleanArtist,
       artist: currentSong?.artist || cleanArtist,
       artistIntent: true,
+    };
+  }
+
+  /** 播放默认音乐：热歌榜 / 每日推荐（失败返回 null，由调用方兜底）。 */
+  private async playDefaultMusic(kind: DefaultMusicKind, accountId: string, deviceId: string): Promise<PlayedSong | null> {
+    this.cancelPendingResume(accountId, deviceId);
+    const pm = await this.playlistManagerMap.getOrCreate(accountId, deviceId);
+    await this.ensureStopForTakeover(accountId, deviceId);
+    let songs: any[] = [];
+    try {
+      songs = await fetchDefaultMusicSongs(kind);
+    } catch (e) {
+      songloft.log.warn(`[MusicCommandService] Default music fetch failed kind=${kind}: ${String(e)}`);
+      return null;
+    }
+    if (!songs.length) return null;
+    pm.prepareForNewPlayback();
+    pm.setAnnounceOnSongChange(true);
+    const ok = await pm.playWithSongs(songs, 0, kind === 'daily' ? 'random' : 'order', kind === 'daily' ? '每日推荐' : '热歌榜');
+    if (!ok) {
+      songloft.log.error(`[MusicCommandService] Default music play failed kind=${kind}`);
+      return null;
+    }
+    const current = pm.getCurrentSong();
+    return {
+      songName: current?.title || (kind === 'daily' ? '每日推荐' : '热歌榜'),
+      artist: current?.artist || '',
     };
   }
 
@@ -2390,11 +2477,7 @@ export class MusicCommandService {
    */
   private async interruptBroadcast(accountId: string, deviceId: string): Promise<void> {
     songloft.log.info('[MusicCommandService] Interrupting speaker broadcast before search');
-    try {
-      await this.minaService.stopPlay(accountId, deviceId);
-    } catch (e) {
-      songloft.log.warn('[MusicCommandService] Failed to interrupt broadcast: ' + String(e));
-    }
+    await this.ensureStopForTakeover(accountId, deviceId);
 
     const config = await this.configManager.getConfig();
     if (config.interrupt_tts_hint_enabled) {

@@ -16,6 +16,8 @@ export interface AIConfig {
   timeout?: number;
 }
 
+export type DeviceAudioFormat = 'inherit' | 'mp3_128' | 'mp3_320' | 'flac' | 'flac24bit';
+
 export interface MiotConfig {
   server_host: string;
   server_host_status: 'empty' | 'loopback' | 'ok';
@@ -30,6 +32,7 @@ export interface MiotConfig {
   timezone: string;
   force_mp3: boolean;
   radio_force_mp3: boolean;
+  device_audio_formats: Record<string, DeviceAudioFormat>;
   volume_normalize: boolean;
   song_transition_offset: number;
   max_song_index: number;

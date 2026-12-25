@@ -29,11 +29,49 @@ function sessionKey(accountId: string, deviceId: string): string {
  */
 export class RemoteCallerIntercom {
   private sessions = new Map<string, IntercomSession>();
+  private cachedAliases: { enter: Set<string>; exit: Set<string> } | null = null;
 
   constructor(
     private speak: (accountId: string, deviceId: string, text: string) => Promise<unknown>,
     private loadCommands: () => Promise<VoiceCommand[]>,
   ) {}
+
+  private async loadAliases(): Promise<{ enter: Set<string>; exit: Set<string> }> {
+    const enter = new Set<string>();
+    const exit = new Set<string>();
+    try {
+      const commands = await this.loadCommands();
+      for (const item of commands) {
+        if (!isIntercomCommandType(item.type) || !item.enabled || !Array.isArray(item.keywords)) continue;
+        for (const word of item.keywords) {
+          if (typeof word !== 'string') continue;
+          const normalized = normalizeCommand(word);
+          if (!normalized) continue;
+          if (item.type === INTERCOM_ENTER) enter.add(normalized);
+          else exit.add(normalized);
+        }
+      }
+    } catch (error) {
+      songloft.log.warn('[RemoteCallerIntercom] loading voice commands failed: ' + String(error));
+    }
+    return { enter, exit };
+  }
+
+  /** 预热对讲口令缓存，使正常语音消息可以同步判定是否归对讲模式处理。 */
+  async warmup(): Promise<void> {
+    this.cachedAliases = await this.loadAliases();
+  }
+
+  /** 同步快速判定：消息是否由对讲模式接管（避免正常语音走 async 口令加载）。 */
+  ownsMessage(message: ConversationMessage): boolean {
+    const key = sessionKey(message.account_id, message.device_id);
+    if (this.sessions.has(key)) return true;
+    const command = normalizeCommand(conversationQuery(message));
+    if (!command) return false;
+    if (command === INTERCOM_ENTER_WORD || command === INTERCOM_EXIT_WORD) return true;
+    if (!this.cachedAliases) return false;
+    return this.cachedAliases.enter.has(command) || this.cachedAliases.exit.has(command);
+  }
 
   async handle(message: ConversationMessage): Promise<boolean> {
     const text = conversationQuery(message);
@@ -42,16 +80,9 @@ export class RemoteCallerIntercom {
     let enter = command === INTERCOM_ENTER_WORD;
     let exit = command === INTERCOM_EXIT_WORD;
     if (command && !enter && !exit) {
-      try {
-        const aliases = (await this.loadCommands()).filter(item =>
-          isIntercomCommandType(item.type) && item.enabled &&
-          Array.isArray(item.keywords) &&
-          item.keywords.some(word => typeof word === 'string' && normalizeCommand(word) === command));
-        enter = aliases.some(item => item.type === INTERCOM_ENTER);
-        exit = aliases.some(item => item.type === INTERCOM_EXIT);
-      } catch (error) {
-        songloft.log.warn('[RemoteCallerIntercom] loading voice commands failed: ' + String(error));
-      }
+      const aliases = this.cachedAliases ?? await this.loadAliases();
+      enter = aliases.enter.has(command);
+      exit = aliases.exit.has(command);
     }
     const session = this.sessions.get(key);
 

@@ -66,24 +66,58 @@ export class VoiceDispatcher {
     }
     if (!current())
       return;
-    const fixed = await this.music.fixedControlType?.(text, config.enabled && ['queued', 'preparing', 'generating', 'speaking', 'resuming'].includes(active.phase));
-    if (fixed === 'set_volume' && ['queued', 'preparing', 'generating', 'speaking', 'resuming'].includes(active.phase)) {
+    const activePhase = ['queued', 'preparing', 'generating', 'speaking', 'resuming'].includes(active.phase);
+    let fixed: string | undefined;
+    let searchRule = false;
+    let preclassifiedRule: unknown;
+    let hasPreclassifiedRule = false;
+    const classify = (this.music as { classifyRule?: (q: string) => Promise<{ fixed?: string; search: boolean; rule?: unknown }> }).classifyRule;
+    if (typeof classify === 'function') {
+      const classified = await classify.call(this.music, text);
+      fixed = classified.fixed;
+      searchRule = classified.search;
+      if (Object.prototype.hasOwnProperty.call(classified, 'rule')) {
+        preclassifiedRule = classified.rule;
+        hasPreclassifiedRule = true;
+      }
+    } else {
+      fixed = await this.music.fixedControlType?.(text, config.enabled && activePhase);
+      if (!fixed && await this.music.hasFixedControl(text)) fixed = 'rule';
+      searchRule = !fixed && await (this.music as { matchesSearchRule?: (q: string) => Promise<boolean> }).matchesSearchRule?.(text) === true;
+    }
+    if (fixed === 'set_volume' && activePhase) {
       if (current())
         await this.music.syncVolumeOnly(account, device);
       return;
     }
-    if (fixed || await this.music.hasFixedControl(text)) {
-      traceConversation(message, `固定控制：${fixed || '规则匹配'}`);
+    if (fixed) {
+      traceConversation(message, `固定控制：${fixed === 'rule' ? '规则匹配' : fixed}`);
       if (!current())
         return;
       await this.chat.cancel(account, device, true, false);
-      await this.music.handleMessage(message, { deferResume: true, current });
+      await this.music.handleMessage(message, { deferResume: true, current, ...(hasPreclassifiedRule ? { preclassifiedRule } : {}) });
       return;
     }
     const trigger = config.trigger_words
       .filter((word) => text.startsWith(word))
       .sort((a, b) => b.length - a.length)[0];
     const musicRequest = hasExplicitMusicRequest(text);
+    const canChatFallback = () => config.enabled && (config.fallback_enabled || config.followup_enabled && config.followup_seconds > 0 && active.followup_until > Date.now());
+    const quickTakeover = Boolean(config.enabled && trigger && !musicRequest) || canChatFallback() || musicRequest || searchRule;
+    let quickInterrupted = false;
+    if (quickTakeover) {
+      const quick = (this.playback as { quickInterrupt?: (a: string, d: string) => Promise<unknown> }).quickInterrupt;
+      if (typeof quick === 'function') {
+        try {
+          const task = quick.call(this.playback, account, device);
+          if (task && typeof (task as Promise<unknown>).catch === 'function') void (task as Promise<unknown>).catch(() => {});
+          quickInterrupted = true;
+          traceConversation(message, '快速打断官方回答');
+        } catch {
+          quickInterrupted = false;
+        }
+      }
+    }
     if (trigger && musicRequest)
       traceConversation(
         message,
@@ -109,8 +143,13 @@ export class VoiceDispatcher {
     try {
       if (!current())
         return;
-      const canChatFallback = () => config.enabled && (config.fallback_enabled || config.followup_enabled && config.followup_seconds > 0 && active.followup_until > Date.now());
-      const handled = await this.music.handleMessage(message, { deferResume: true, current, suppressAnalysisFailureHint: canChatFallback });
+      const handled = await this.music.handleMessage(message, {
+        deferResume: true,
+        current,
+        suppressAnalysisFailureHint: canChatFallback,
+        ...(quickInterrupted ? { preInterrupted: true } : {}),
+        ...(hasPreclassifiedRule ? { preclassifiedRule } : {}),
+      });
       if (!current() || handled)
         return;
       if (canChatFallback()) {

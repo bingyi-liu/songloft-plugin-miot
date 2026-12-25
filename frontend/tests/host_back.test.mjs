@@ -52,7 +52,7 @@ function fixture() {
 }
 test("back closes topmost layers before settings categories and pages", () => {
   const h = fixture();
-  h.openPage("settings");
+  h.navigation.tab = "settings";
   h.navigation.settingsCategory = "device";
   h.navigation.editorOpen = true;
   h.navigation.playerPopup = "volume";
@@ -76,14 +76,15 @@ test("back closes topmost layers before settings categories and pages", () => {
   assert.equal(h.navigation.page, "main");
   assert.equal(h.consumeBack(), false);
 });
-test("wide settings back closes the page together with the active category", () => {
+test("back clears the settings category then returns to the play tab", () => {
   const h = fixture();
-  h.navigation.wideLayout = true;
-  h.openPage("settings");
+  h.navigation.tab = "settings";
   h.navigation.settingsCategory = "device";
   assert.equal(h.consumeBack(), true);
   assert.equal(h.navigation.settingsCategory, "");
-  assert.equal(h.navigation.page, "main");
+  assert.equal(h.navigation.tab, "settings");
+  assert.equal(h.consumeBack(), true);
+  assert.equal(h.navigation.tab, "play");
   assert.equal(h.consumeBack(), false);
 });
 test("host sessions correlate replies and cleanup removes subscriptions", () => {
@@ -103,7 +104,7 @@ test("host sessions correlate replies and cleanup removes subscriptions", () => 
     canBack: false,
   });
   dispose();
-  h.openPage("settings");
+  h.navigation.tab = "settings";
   const count = h.calls.length;
   h.push({ session: "session", id: 3 });
   assert.equal(h.calls.length, count);

@@ -147,8 +147,8 @@ test("a failed custom command read keeps the last list and blocks full-table wri
       reactive: (value) => value,
       computed: (read) => ({ get value() { return read(); } }),
     },
-    "./socket": {},
-    "./api": {
+    "../socket": {},
+    "../api": {
       get: async () => {
         if (readError) throw new Error("fixture read failure");
         return { commands: remote };

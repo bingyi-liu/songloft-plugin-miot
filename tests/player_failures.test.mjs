@@ -87,8 +87,10 @@ const { registerPlaylistHandlers, resolvePlayerStatus, updateDeviceStatusCache }
 const defaults = loadSource('../src/voicecmd/defaults.ts', {});
 const sleepTimer = loadSource('../src/sleep_timer/index.ts', {});
 const conversation = loadSource('../src/conversation/query.ts', {});
+const defaultMusic = loadSource('../src/music/default_music.ts', { '../utils/http': http });
 const { MusicCommandService: VoiceEngine } = loadSource('../src/music/service.ts', {
   '../conversation/query': conversation,
+  './default_music': defaultMusic,
   '../group/coordinator': {},
   './guards': loadSource('../src/music/guards.ts'),
   '../playback/voice_resume': loadSource('../src/playback/voice_resume.ts', { './device_state': deviceState }),

@@ -61,6 +61,19 @@ export interface IndexedPlaylist {
   name: string;
   nameLower: string;    // 小写化用于搜索
   songCount: number;
+  type?: string;        // normal / radio
+  labels?: string[];
+  /** 用户收藏/创建的歌单（normal 且非内置、非隐藏），语音匹配时优先。 */
+  collected?: boolean;
+}
+
+function isCollectedPlaylist(playlist: { type?: unknown; labels?: unknown }): boolean {
+  const type = typeof playlist.type === 'string' ? playlist.type : '';
+  if (type && type !== 'normal') return false;
+  const labels = Array.isArray(playlist.labels)
+    ? playlist.labels.filter((label): label is string => typeof label === 'string')
+    : [];
+  return !labels.includes('built_in') && !labels.includes('hidden');
 }
 
 /** 歌单内歌曲缓存条目（预建小写字段供搜歌热路径复用，避免逐首 toLowerCase） */
@@ -297,6 +310,7 @@ function fuzzySearchList<T>(
   limit: number,
   normalizeText: (text: string) => string = text => text.toLowerCase(),
   scoreMatch: (keyword: string, candidate: string) => number = fuzzyScoreLower,
+  scoreBonus?: (item: T) => number,
 ): T[] {
   if (!query || items.length === 0) return [];
 
@@ -316,7 +330,7 @@ function fuzzySearchList<T>(
       // 单词直接评分
       const score = scoreMatch(normalizeText(terms[0]), textLower);
       if (score > 0) {
-        scored.push({ item, score });
+        scored.push({ item, score: score + (scoreBonus?.(item) ?? 0) });
       }
     } else {
       // 多词搜索：所有词都需要在目标中出现（子串包含），取最低分
@@ -334,7 +348,7 @@ function fuzzySearchList<T>(
       }
 
       if (allMatch && minScore > 0) {
-        scored.push({ item, score: minScore });
+        scored.push({ item, score: minScore + (scoreBonus?.(item) ?? 0) });
       }
     }
   }
@@ -852,12 +866,22 @@ export class IndexingManager {
       const rawSongs = (await songloft.songs.list({ limit: songLimit })) ?? [];
 
       // 3. 构建轻量歌单/歌曲索引。这里只做字段整理与小写化，确保低配机器先 ready。
-      const newPlaylists: IndexedPlaylist[] = rawPlaylists.map(pl => ({
-        id: pl.id,
-        name: pl.name,
-        nameLower: pl.name.toLowerCase(),
-        songCount: (pl as any).song_count ?? (pl as any).songCount ?? 0,
-      }));
+      const newPlaylists: IndexedPlaylist[] = rawPlaylists.map(pl => {
+        const raw = pl as any;
+        const labels = Array.isArray(raw.labels)
+          ? raw.labels.filter((label: unknown): label is string => typeof label === 'string')
+          : [];
+        const type = typeof raw.type === 'string' ? raw.type : undefined;
+        return {
+          id: pl.id,
+          name: pl.name,
+          nameLower: pl.name.toLowerCase(),
+          songCount: raw.song_count ?? raw.songCount ?? 0,
+          ...(type ? { type } : {}),
+          ...(labels.length ? { labels } : {}),
+          collected: isCollectedPlaylist({ type, labels }),
+        };
+      });
       const voiceLibrary = new VoiceSongIndex();
       const newSongs = await this.buildSongIndex(rawSongs, voiceLibrary);
 
@@ -978,13 +1002,18 @@ export class IndexingManager {
     // 不能交给 fuzzySearchList——它对空 query 直接返回 []，导致冷启动、无活跃歌单时
     // 口令必报「No playlists available」（songloft-org/songloft-plugin-miot#113）。
     if (!query || !query.trim()) {
-      return this.playlists.slice(0, MAX_SEARCH_RESULTS);
+      return [...this.playlists]
+        .sort((a, b) => Number(!!b.collected) - Number(!!a.collected))
+        .slice(0, MAX_SEARCH_RESULTS);
     }
     const name = query.trim().toLowerCase();
     const episode = getNumberedPlaylistTitle(name);
     if (episode) {
       return this.playlists
-        .map(item => ({ item, score: scoreNumberedPlaylistName(name, episode, item.nameLower) }))
+        .map(item => ({
+          item,
+          score: scoreNumberedPlaylistName(name, episode, item.nameLower) + (item.collected ? 5 : 0),
+        }))
         .filter(result => result.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, MAX_SEARCH_RESULTS)
@@ -997,6 +1026,7 @@ export class IndexingManager {
       MAX_SEARCH_RESULTS,
       undefined,
       scorePlaylistName,
+      pl => (pl.collected ? 5 : 0),
     );
   }
 
@@ -1039,17 +1069,21 @@ export class IndexingManager {
 
     const nameLower = name.toLowerCase();
 
-    // 精确匹配
-    const exact = this.playlists.find(pl => pl.nameLower === nameLower);
-    if (exact) return exact;
+    // 精确匹配：同名时优先用户收藏/创建的歌单
+    const exactMatches = this.playlists.filter(pl => pl.nameLower === nameLower);
+    if (exactMatches.length > 0) {
+      return exactMatches.find(pl => pl.collected) ?? exactMatches[0];
+    }
 
     // 中文数字归一化匹配（语音识别常把阿拉伯数字转写为中文数字，如 "946" → "九四六"）
     const nameDigitNorm = normalizeChineseDigits(nameLower);
-    const digitMatch = this.playlists.find(pl => {
+    const digitMatches = this.playlists.filter(pl => {
       const plNorm = normalizeChineseDigits(pl.nameLower);
       return plNorm === nameDigitNorm && pl.nameLower !== nameLower;
     });
-    if (digitMatch) return digitMatch;
+    if (digitMatches.length > 0) {
+      return digitMatches.find(pl => pl.collected) ?? digitMatches[0];
+    }
 
     // 回退到模糊搜索
     const results = this.searchPlaylist(name);

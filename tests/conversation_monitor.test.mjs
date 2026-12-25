@@ -94,14 +94,14 @@ async function withMonitor(run) {
 
 const message = timestamp_ms => ({ timestamp_ms, response: { answer: [] } });
 
-test('AI chat caps idle polling at two seconds while retaining longer user intervals and failure backoff', async () => {
+test('idle polling keeps the configured interval; only failures back off', async () => {
   await withMonitor(async h => {
     await h.monitor.start();
     h.monitor.setChatEnabled(true);
     await h.advance(15000);
-    assert.equal(h.nextDelay(), 2000);
+    assert.equal(h.nextDelay(), 1000);
     h.setRequest(async () => null);
-    await h.advance(2000);
+    await h.advance(1000);
     assert.equal(h.nextDelay(), 2000); // the next failure doubles the delay
     await h.advance(2000);
     assert.equal(h.nextDelay(), 4000);
@@ -127,7 +127,7 @@ test('slow device has one request while other devices keep polling', async () =>
     assert.equal(h.calls.filter(id => id === 'b').length, 10);
     slow.resolve([]);
     await flush();
-    await h.advance(1999);
+    await h.advance(999);
     assert.equal(h.calls.filter(id => id === 'a').length, 1);
     await h.advance(1);
     assert.equal(h.calls.filter(id => id === 'a').length, 2);
@@ -155,14 +155,14 @@ test('a slow due device cannot delay another device whose deadline arrives later
 });
 
 for (const response of ['empty', 'unchanged']) {
-  test(`${response} successful polls back off from 2 to 4 to 5 seconds, then new messages reset the delay`, async () => {
+  test(`${response} successful polls keep the configured interval without idle slowdown`, async () => {
     await withMonitor(async h => {
       h.setDevices(['a']);
       h.setConfig(async () => ({}));
       h.setRequest(async () => response === 'empty' ? [] : [message(10)]);
       await h.monitor.start();
-      assert.equal(h.nextDelay(), 2000);
-      for (const delay of [2000, 4000, 5000, 5000]) {
+      assert.equal(h.nextDelay(), 1000);
+      for (const delay of [1000, 1000, 1000]) {
         const count = h.calls.length;
         await h.advance(delay - 1);
         assert.equal(h.calls.length, count);
@@ -171,33 +171,33 @@ for (const response of ['empty', 'unchanged']) {
       }
       assert.equal(h.monitor.getMessages().length, 0);
       h.setRequest(async () => [message(11)]);
-      await h.advance(5000);
+      await h.advance(1000);
       assert.equal(h.monitor.getMessages().length, 1);
       assert.equal(h.webhooks.length, 1);
-      assert.equal(h.nextDelay(), 2000);
+      assert.equal(h.nextDelay(), 1000);
     });
   });
 }
 
 for (const interval of [1, 5, 10, 30]) {
-  test(`saved ${interval}-second interval is retained and idle backoff never shortens it`, async () => {
+  test(`saved ${interval}-second interval is retained for idle polling`, async () => {
     await withMonitor(async h => {
       h.setDevices(['a']);
       h.setConfig(async () => ({ conversation_poll_interval: interval }));
       await h.monitor.start();
       assert.equal(h.nextDelay(), interval * 1000);
       await h.advance(interval * 1000);
-      assert.equal(h.nextDelay(), Math.min(Math.max(5000, interval * 1000), interval * 2000));
+      assert.equal(h.nextDelay(), interval * 1000);
     });
   });
 }
 
-for (const interval of ['invalid', NaN, Infinity]) {
-  test(`invalid interval ${interval} uses a finite 2-second default`, async () => {
+for (const interval of [0, 0.5, 'invalid', NaN, Infinity]) {
+  test(`invalid/below-floor interval ${interval} clamps to a 1-second default`, async () => {
     await withMonitor(async h => {
       h.setConfig(async () => ({ conversation_poll_interval: interval }));
       await h.monitor.start();
-      assert.equal(h.nextDelay(), 2000);
+      assert.equal(h.nextDelay(), 1000);
     });
   });
 }

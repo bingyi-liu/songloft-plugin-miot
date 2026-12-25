@@ -6,7 +6,7 @@
 
 import { ConfigManager, playlistProgressScope, progressGroupScope } from '../config/manager';
 import { MinaService } from '../service/service';
-import { URLBuilder, playbackOptionsOf, playbackOptionsFromConfig } from './url_builder';
+import { URLBuilder, playbackOptionsOf } from './url_builder';
 import { hasLostDeviceMedia, isDeviceIdle, isDeviceStatusKnown } from '../playback/device_state';
 import { getHostBaseUrl, callHostAPI } from '../utils/http';
 import { isDebugLog } from '../utils/debug';
@@ -740,6 +740,46 @@ export class PlaylistManager {
 
     await this.persistState();
     songloft.log.info(`[PlaylistManager] playWithSongs started id=${this.playlistId} label="${this.tempPlaylistName}" index=${this.currentIndex} mode=${this.playMode} total=${this.songs.length}`);
+    return true;
+  }
+
+  /**
+   * Load a temporary queue without starting playback.
+   * Used when switching the cast target while the player is idle/paused: the
+   * new speaker gets the queue/current song in paused state, so pressing play
+   * later resumes through /player/toggle without an unexpected startup blip.
+   */
+  async loadWithSongs(songs: Song[], startIndex: number, mode: PlayMode, label?: string): Promise<boolean> {
+    this.endExternalPlayback();
+    this.stopCheckTimer();
+    this.state = 'paused';
+    this.playStartTimeMs = 0;
+    this._lastLoadNotFound = false;
+    this.pendingTempArtist = '';
+
+    if (!songs || songs.length === 0) {
+      songloft.log.warn('[PlaylistManager] loadWithSongs: empty song list');
+      return false;
+    }
+
+    this.songs = songs;
+    this.totalSongs = songs.length;
+    this.playlistId = this.tempId;
+    this.playHistoryContext = undefined;
+    this.tempPlaylistName = label || '';
+    this.tempArtistQuery = '';
+    this.tempArtistExact = false;
+    this.tempStartSongId = 0;
+    this.currentIndex = (startIndex >= 0 && startIndex < songs.length) ? startIndex : 0;
+    this.playMode = normalizePlayMode(mode);
+    this.randomPlayed = new Set();
+    this.clearPendingNextIndex();
+    this.hardStopped = true;
+    this.pausedPositionSec = 0;
+    this.streamSeekOffsetSec = 0;
+
+    await this.persistState();
+    songloft.log.info(`[PlaylistManager] loadWithSongs paused id=${this.playlistId} label="${this.tempPlaylistName}" index=${this.currentIndex} mode=${this.playMode} total=${this.songs.length}`);
     return true;
   }
 
@@ -1628,6 +1668,16 @@ export class PlaylistManager {
     this.landingFailedSongs.clear();
   }
 
+  /**
+   * 语音问答开始前的轻量挂起：停止切歌定时器/外部停止探测并保存续播锚点，
+   * 但不停止设备播放。用于「播放音乐时向小爱提问」期间保护恢复上下文，
+   * 实际恢复仍由语音恢复协调器在问答结束后完成。
+   */
+  beginVoiceQuestionHold(): void {
+    if (this.state !== 'playing') return;
+    this.suspendForVoiceInteraction();
+  }
+
   /** 清除临时失败标记并作废仍在等待的预取；不改变播放、队列或熔断计数。 */
   clearPlaybackFailures(): number {
     this.pruneSongFailures();
@@ -2027,11 +2077,16 @@ export class PlaylistManager {
     const generationAtPlay = this.checkTimerGeneration;
     const isCurrent = () => !this.externalPlayback && epoch === this.playbackEpoch &&
       opts?.isCurrent?.() !== false && generationAtPlay === this.checkTimerGeneration;
-    // 当前歌曲要变了：作废上一首定好的「下一首」，末尾的 prefetchNextSong 会基于新的
-    // currentIndex 重新定一次，预热的与真会播的始终是同一首。
+    // 当前歌曲要变了：作废上一首定好的「下一首」，随后基于新的 currentIndex 重新预订，
+    // 预热的与真会播的始终是同一首。
     this.clearPendingNextIndex();
 
     const song = this.songs[this.currentIndex];
+
+    // 首曲和下一首同时开始预热：后端异步解析/缓存/转码，与下发云指令并行；
+    // 投送（/player/cast）和语音点歌共用这条路径，首曲冷启动延迟一并降低。
+    this.prefetchSong(song, { current: true });
+    this.prefetchNextSong();
 
     // Device duration belongs to the last stream. A fixed URL can contain different media on replay.
     if (song.bypass_cache) song.duration = 0;
@@ -2067,25 +2122,47 @@ export class PlaylistManager {
     // 读取是否强制 MP3 / 电台转码 / 音量均衡。config 下面还要给 song_transition_offset 用，
     // 一次 getConfig 两处消费。
     const config = await this.configManager.getConfig();
-
-    // 构造播放URL
     const playSession = song.bypass_cache ? PLAY_SESSION_PREFIX + '-' + ++nextPlaySession : undefined;
-    const songURL = await URLBuilder.buildSongURL(song, playbackOptionsOf(config, { seekSeconds, speed: effectiveSpeed, playSession }));
+
+    // 按目标设备的硬件型号解析音频格式（L05C -> mp3_320, L17A -> flac）。
+    // 没有配置按型号覆盖时全部为 inherit，行为与旧版完全一致。
+    const targetFormats = await this.resolveTargetAudioFormats(config);
+    const urlByFormat = new Map<string, string>();
+    for (const format of Array.from(new Set(targetFormats.values()))) {
+      const built = await URLBuilder.buildSongURL(song, playbackOptionsOf(config, {
+        seekSeconds,
+        speed: effectiveSpeed,
+        playSession,
+        deviceFormat: format as any,
+      }));
+      if (built) urlByFormat.set(format, built);
+    }
+    const primaryKey = this.targetKey({ account_id: this.accountId, device_id: this.deviceId });
+    const primaryFormat = targetFormats.get(primaryKey) || 'inherit';
+    const songURL = urlByFormat.get(primaryFormat) || urlByFormat.values().next().value || '';
     if (!songURL) {
       songloft.log.error('[PlaylistManager] Failed to build song URL: ' + song.title);
       return false;
     }
+    const distinctFormats = Array.from(new Set(targetFormats.values()));
+    const formatLog = distinctFormats.some(f => f !== 'inherit')
+      ? ' formats=' + Array.from(targetFormats.entries()).map(([k, v]) => k.split(':').slice(1).join(':') + ':' + v).join(',')
+      : '';
 
-    songloft.log.info(`[PlaylistManager] Playing song index=${this.currentIndex} title=${song.title} artist=${song.artist} duration=${song.duration} seek=${seekSeconds} speed=${effectiveSpeed} targets=${this.targets.length}`);
+    songloft.log.info(`[PlaylistManager] Playing song index=${this.currentIndex} title=${song.title} artist=${song.artist} duration=${song.duration} seek=${seekSeconds} speed=${effectiveSpeed} targets=${this.targets.length}${formatLog}`);
 
     if (this.externalPlayback || epoch !== this.playbackEpoch || !isCurrent()) return false;
 
     // 下发到所有目标设备（分组时为组内全部音箱；传结构化歌曲信息供触屏歌词模式匹配曲库）。
+    // 不同型号设备可能使用不同的音频格式 URL，因此按目标分别取 URL；
     // 至少一台成功即视为成功；个别成员离线/失败不影响整组继续（自动切歌定时器仍以本机时长驱动）。
     const results = await this.minaService.playURLs(this.targets, songURL, {
       title: song.title,
       artist: song.artist,
-    }, isCurrent);
+    }, isCurrent, (target) => {
+      const format = targetFormats.get(this.targetKey(target)) || 'inherit';
+      return urlByFormat.get(format) || songURL;
+    });
     const ok = results.some(Boolean);
     if (this.externalPlayback || epoch !== this.playbackEpoch || !isCurrent()) return false;
     // 下发报失败不等于设备没播：3012「远程控制超时」是假失败，指令往往已经生效（#98）。
@@ -2134,8 +2211,6 @@ export class PlaylistManager {
       songloft.log.info(`[PlaylistManager] Song duration unknown, starting device duration probe: ${song.title}`);
       this.scheduleDurationProbe(opts?.isCurrent);
     }
-
-    this.prefetchNextSong();
 
     // 起播确认：ubus 报成功≠设备真的拉到了流（例如音源解析失败时后端 502，音箱拉不到会 TTS
     // 「播放失败，换一首试试吧」并停下）。等一小段起播缓冲窗口后回读状态，未起播就跳下一首。
@@ -2437,65 +2512,129 @@ export class PlaylistManager {
     return -1;
   }
 
+  /** 目标设备的唯一键（同一账号下多个设备）。 */
+  private targetKey(target: DeviceTargetRef): string {
+    return target.account_id + ':' + target.device_id;
+  }
+
+  /** 按设备硬件型号解析音频格式；未配置覆盖或查询失败一律回落 inherit。 */
+  private async resolveTargetAudioFormats(config: any): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    const map = config && config.device_audio_formats && typeof config.device_audio_formats === 'object' && !Array.isArray(config.device_audio_formats)
+      ? config.device_audio_formats as Record<string, unknown>
+      : {};
+    if (!Object.keys(map).length) {
+      for (const target of this.targets) result.set(this.targetKey(target), 'inherit');
+      return result;
+    }
+    const lookup = (this.minaService as any)?.getHardwareModel;
+    await Promise.all(this.targets.map(async (target) => {
+      let hardware = '';
+      if (typeof lookup === 'function') {
+        try { hardware = await lookup.call(this.minaService, target.account_id, target.device_id); } catch { hardware = ''; }
+      }
+      const raw = map[String(hardware || '').trim().toUpperCase()];
+      const format = raw === 'mp3_128' || raw === 'mp3_320' || raw === 'flac' || raw === 'flac24bit' ? raw : 'inherit';
+      result.set(this.targetKey(target), format);
+    }));
+    return result;
+  }
+
+  /** 生成与播放 URL 一致的 prefetch 路径；URLBuilder 被测试桩替换时保底兼容旧逻辑。 */
+  private buildPrefetchPath(song: { url?: string; type?: string }, options: any): string {
+    const builder: any = URLBuilder as any;
+    if (builder && typeof builder.buildPrefetchPath === 'function') {
+      return builder.buildPrefetchPath(song, options);
+    }
+    const songUrl = song?.url || '';
+    if (!songUrl || songUrl.startsWith('http://') || songUrl.startsWith('https://')) return '';
+    const separator = songUrl.includes('?') ? '&' : '?';
+    let path = songUrl + separator + 'prefetch=1';
+    const format = options?.deviceFormat;
+    if (format === 'mp3_128') {
+      path += '&source_quality=128k';
+    } else if (format === 'mp3_320') {
+      path += '&source_quality=320k';
+    } else if (format === 'flac') {
+      path += '&source_quality=flac';
+    } else if (format === 'flac24bit') {
+      path += '&source_quality=flac24bit';
+    } else {
+      if (options?.forceMp3) path += '&format=mp3';
+      if (options?.normalize) {
+        path += '&normalize=1';
+        if (!options?.forceMp3) path += '&format=mp3';
+      }
+    }
+    return path;
+  }
+
   /**
-   * 预缓存下一首歌曲（fire-and-forget）
-   * 调用后端 ?prefetch=1 端点触发异步缓存+转码，减少切歌时的冷启动延迟。
-   * force_mp3 开启时给 prefetch URL 也追加 format=mp3，使预热的转码产物与真实播放 URL
-   * （buildSongURL 的 &format=mp3）命中同一缓存键；否则预热的是源格式、播放要 mp3，
-   * 切歌时 mp3 转码仍冷启动，预热白做。
-   *
-   * 走 reserveNextIndex() 而非 getNextIndex()：随机模式下后者每次调用结果都不同，
-   * 预热的会是另一首歌（songloft-org/songloft-plugin-miot#61）。
+   * 预缓存歌曲（fire-and-forget）：
+   * 调用后端 ?prefetch=1 端点触发异步缓存+转码，减少起播/切歌冷启动延迟。
+   * 首曲与下一首共用同一实现，按目标设备实际音频格式分别预热（如 L05C 320k MP3 + L17A FLAC），
+   * 保证预热产物命中真实播放的缓存键。
+   */
+  private prefetchSong(song: Song | undefined, options: { current?: boolean } = {}): void {
+    if (!song || !song.url || song.bypass_cache || this.isSongUnplayable(song.id)) return;
+    // 绝对外链（未经后端代理的远程直链）不走后端 ?prefetch=1 端点，跳过。
+    if (song.url.startsWith('http://') || song.url.startsWith('https://')) return;
+    if (song.id > 0 && this.prefetchRequests.has(song.id)) return;
+
+    const title = song.title;
+    const isLocal = song.type === 'local';
+    const request = {};
+    if (song.id > 0) this.prefetchRequests.set(song.id, request);
+
+    void (async () => {
+      try {
+        const config = await this.configManager.getConfig();
+        if (song.id > 0 && this.prefetchRequests.get(song.id) !== request) return;
+        const formats = await this.resolveTargetAudioFormats(config);
+        const uniqueFormats = Array.from(new Set(formats.values()));
+        const jobs: Array<{ path: string; label: string }> = [];
+        for (const format of uniqueFormats) {
+          const opts = playbackOptionsOf(config, { deviceFormat: format as any });
+          const needsPrefetch = !isLocal || format !== 'inherit' || !!opts.forceMp3 || !!opts.normalize;
+          if (!needsPrefetch) continue;
+          const prefetchPath = this.buildPrefetchPath(song, opts);
+          if (!prefetchPath) continue;
+          const label = format === 'mp3_128' ? ' (source 128k)' : format === 'mp3_320' ? ' (source 320k)' : format === 'flac' ? ' (source flac)' : format === 'flac24bit' ? ' (source flac24bit)' : (opts.forceMp3 ? ' (mp3)' : '');
+          jobs.push({ path: prefetchPath, label });
+        }
+        if (!jobs.length) return;
+        const results = await Promise.allSettled(jobs.map(job =>
+          callHostAPI('GET', job.path, undefined, { timeoutMs: 5000 })));
+        const okCount = results.filter(r => r.status === 'fulfilled').length;
+        const failed = results.filter(r => r.status === 'rejected') as PromiseRejectedResult[];
+        if (failed.length) {
+          songloft.log.warn(`[PlaylistManager] Prefetch partial failure songId=${song.id} title=${title}: ${String(failed[0].reason)}`);
+        }
+        if (!okCount) {
+          throw failed[0]?.reason || new Error('prefetch failed');
+        }
+        songloft.log.info(`[PlaylistManager] Prefetch ${options.current ? 'current' : 'next'} song index=${this.currentIndex} title=${title}${jobs.map(j => j.label).join('')}`);
+        if (this.prefetchRequests.get(song.id) === request) this.clearSongFailure(song.id);
+      } catch (e) {
+        // 下一首预取失败大概率意味着音源解析失败（后端 502），标记不可播，切歌时直接跳过；
+        // 当前首曲不标记，让真实起播/起播确认按正常失败路径处理。
+        if (!options.current && this.prefetchRequests.get(song.id) === request) {
+          this.markSongUnplayable(song.id, 'prefetch');
+        }
+        songloft.log.warn(`[PlaylistManager] Prefetch failed songId=${song.id} title=${title}: ${String(e)}`);
+      } finally {
+        if (this.prefetchRequests.get(song.id) === request) this.prefetchRequests.delete(song.id);
+      }
+    })();
+  }
+
+  /**
+   * 预缓存下一首歌曲（走 reserveNextIndex 锁定随机模式下的真正下一首）。
    */
   private prefetchNextSong(): void {
     const nextIdx = this.reserveNextIndex();
     if (nextIdx < 0 || nextIdx === this.currentIndex) return;
-
-    const nextSong = this.songs[nextIdx];
-    if (!nextSong || !nextSong.url || nextSong.bypass_cache || this.isSongUnplayable(nextSong.id)) return;
-    // 绝对外链（未经后端代理的远程直链）不走后端 ?prefetch=1 端点，跳过。
-    if (nextSong.url.startsWith('http://') || nextSong.url.startsWith('https://')) return;
-
-    // 捕获到局部常量：跨 async 边界后 TS 不再对 nextSong.url 做非空收窄。
-    const songUrl = nextSong.url;
-    const title = nextSong.title;
-    const isLocal = nextSong.type === 'local';
-    const request = {};
-    if (nextSong.id > 0) this.prefetchRequests.set(nextSong.id, request);
-
-    void (async () => {
-      try {
-        // 与 playCurrent 共用同一个选项来源，保证预热的转码产物和真实播放 URL 命中同一缓存键。
-        const opts = await playbackOptionsFromConfig(this.configManager);
-        if (nextSong.id > 0 && this.prefetchRequests.get(nextSong.id) !== request) return;
-        const forceMp3 = !!opts.forceMp3;
-        const volumeNormalize = !!opts.normalize;
-        // 本地歌曲已在服务端磁盘上：不开启转码选项时播放就是直接 ServeFile，无冷启动，预热无意义。
-        // 但已下载的网络歌曲（MOV/MKV 等视频容器）也属于 local 类型，开启统一 MP3 / 音量均衡后
-        // 播放要走 ffmpeg 转码（buildSongURL 对 local 同样追加 &format=mp3）；此时必须预热，
-        // 否则切歌时才实时转码、冷启动延迟（songloft-org/songloft#324）。
-        if (isLocal && !forceMp3 && !volumeNormalize) return;
-        const separator = songUrl.includes('?') ? '&' : '?';
-        let prefetchPath = songUrl + separator + 'prefetch=1' + (forceMp3 ? '&format=mp3' : '');
-        if (volumeNormalize) {
-          prefetchPath += '&normalize=1';
-          if (!forceMp3) {
-            prefetchPath += '&format=mp3';
-          }
-        }
-        await callHostAPI('GET', prefetchPath, undefined, { timeoutMs: 5000 });
-        songloft.log.info(`[PlaylistManager] Prefetch next song index=${nextIdx} title=${title}${forceMp3 ? ' (mp3)' : ''}`);
-        // 预取成功清掉「不可播放」标记：URL 已能解析，之前的失败可能只是临时抖动（#466）
-        if (this.prefetchRequests.get(nextSong.id) === request) this.clearSongFailure(nextSong.id);
-      } catch (e) {
-        // 预取失败大概率意味着音源解析失败（后端 502），把这首标记为「不可播放」，
-        // advanceToNext 遇到直接再跳，不占用起播确认的 18s 窗口（#466）。
-        if (this.prefetchRequests.get(nextSong.id) === request) this.markSongUnplayable(nextSong.id, 'prefetch');
-        songloft.log.warn(`[PlaylistManager] Prefetch failed songId=${nextSong.id} title=${title}: ${String(e)}`);
-      } finally {
-        if (this.prefetchRequests.get(nextSong.id) === request) this.prefetchRequests.delete(nextSong.id);
-      }
-    })();
+    this.prefetchSong(this.songs[nextIdx]);
   }
 
   /**
@@ -4436,6 +4575,25 @@ export class PlaylistManagerMap {
       manager.cleanup();
     }
     this.managers.clear();
+  }
+
+  /**
+   * 列出当前有播放内容的设备会话（语音点播/投送/普通歌单播放等），
+   * 供宿主主程序播放页同步显示与控制。只读、不创建 manager。
+   */
+  listActivePlaybacks(): Array<{ account_id: string; device_id: string; manager: PlaylistManager }> {
+    const active: Array<{ account_id: string; device_id: string; manager: PlaylistManager }> = [];
+    for (const manager of this.managers.values()) {
+      const status = manager.getStatus();
+      if (!status.current_song) continue;
+      // 语音停止后仍保留队列/当前歌（state='stopped'），主程序/插件首页播放条
+      // 需要继续悬浮显示并可点击恢复，所以停止态也返回；没有歌曲的 idle 不返回。
+      if (status.state !== 'playing' && status.state !== 'paused' && status.state !== 'stopped') continue;
+      if (manager.getSongs().length === 0) continue;
+      const primary = manager.getPrimary();
+      active.push({ account_id: primary.account_id, device_id: primary.device_id, manager });
+    }
+    return active;
   }
 
   /**

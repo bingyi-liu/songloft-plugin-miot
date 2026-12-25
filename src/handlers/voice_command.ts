@@ -112,6 +112,7 @@ export function registerVoiceCommandHandlers(
   accountManager: AccountManager,
   voiceEngine: VoiceEngine,
   dispatcher?: VoiceDispatcher,
+  onCommandsSaved?: () => void,
 ): void {
 
   // GET /voice-commands - 获取语音口令配置
@@ -237,6 +238,7 @@ export function registerVoiceCommandHandlers(
       }
 
       await configManager.saveVoiceCommands(commands);
+      onCommandsSaved?.();
       return jsonResponse({ success: true, data: { message: 'voice commands saved', commands } });
     } catch (e: any) {
       return jsonResponse({ success: false, error: e.message || String(e) });

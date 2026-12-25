@@ -11,7 +11,7 @@ test('fresh configurations use inexpensive defaults; persisted legacy settings k
   assert.equal(fresh.memory_enabled, false);
   assert.equal(fresh.summary_enabled, false);
   values.set('chat_config_v1', JSON.stringify({ enabled: true, context_turns: 6, memory_enabled: false }));
-  const old = await config.getChatConfig();
+  const old = await new ConfigManager().getChatConfig();
   assert.equal(old.context_turns, 6);
   assert.equal(old.memory_enabled, false);
   assert.equal(old.summary_enabled, true);

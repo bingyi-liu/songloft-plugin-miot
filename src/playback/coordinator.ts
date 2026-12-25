@@ -1,5 +1,5 @@
 import type { ConfigManager } from '../config/manager';
-import type { MinaService } from '../service/service';
+import type { InterruptResult, MinaService } from '../service/service';
 import type { PlaylistManager, PlaylistManagerMap } from '../player/manager';
 import type { DeviceTargetRef } from '../types';
 import { chatScope } from '../chat/types';
@@ -25,6 +25,7 @@ export class PlaybackCoordinator {
   private sequence = 0;
   private tokens = new Set<InteractionToken>();
   private onDeviceControl?: (account: string, device: string) => void;
+  private quickInterrupts = new Map<string, { at: number; promise: Promise<InterruptResult> }>();
   setOnDeviceControl(callback: (account: string, device: string) => void): void { this.onDeviceControl = callback; }
   sameScope(a: string, d: string, account: string, device: string): boolean {
     if (a === account && d === device)
@@ -35,6 +36,33 @@ export class PlaybackCoordinator {
   constructor(private players: PlaylistManagerMap, private devices: MinaService, private config: ConfigManager) {
     devices.setOnControl((account, device) => { this.invalidate(account, device); this.onDeviceControl?.(account, device); });
   }
+  /**
+   * 语音快路径：拿到识别文本后立刻打断官方回答，不等规则匹配/AI 分析。
+   * 后续 `prepare()` 会复用这次中断结果，避免重复发送停止指令。
+   */
+  quickInterrupt(account: string, device: string): Promise<InterruptResult> {
+    const key = chatScope(account, device);
+    // 快打断由本次语音请求发起，必须传 current 以跳过 MinaService 的 onControl 通知：
+    // 否则会回调 VoiceDispatcher.invalidateDevice() 把当前版本立即作废，导致后续
+    // handleMessage 因 current() === false 直接退出，表现为小爱被打断后什么都不播。
+    const promise = this.devices.interruptAnswer(account, device, () => true);
+    this.quickInterrupts.set(key, { at: Date.now(), promise });
+    void promise.catch(error => songloft.log.warn('[ChatPlayback] quick interrupt failed: ' + String(error)));
+    return promise;
+  }
+
+  private takeQuickInterrupt(account: string, device: string): Promise<InterruptResult> | undefined {
+    const key = chatScope(account, device);
+    const entry = this.quickInterrupts.get(key);
+    if (!entry) return undefined;
+    if (Date.now() - entry.at > 3000) {
+      this.quickInterrupts.delete(key);
+      return undefined;
+    }
+    this.quickInterrupts.delete(key);
+    return entry.promise;
+  }
+
   token(id: string, account: string, device: string): InteractionToken {
     this.invalidate(account, device);
     const token: InteractionToken = {
@@ -88,10 +116,15 @@ export class PlaybackCoordinator {
     onReserved?.();
     // 提问音箱由两轮打断直接停止，避免重复停止及等待其他成员后才接管。
     // 所有停止任务完成后才允许播报，分组恢复锚点仍由同一个凭证保护。
+    const quickInterrupt = this.takeQuickInterrupt(token.account, token.device);
     await Promise.all([
       (async () => {
-        const result = await this.devices.interruptAnswer(token.account, token.device, token.isCurrent);
-        if (token.isCurrent() && result.status !== 'accepted')
+        let result = quickInterrupt ? await quickInterrupt : undefined;
+        if (result?.status !== 'accepted' && token.isCurrent()) {
+          // quick 被打断/取消/过旧时兜底补发；成功则不再重复发送停止指令。
+          result = await this.devices.interruptAnswer(token.account, token.device, token.isCurrent);
+        }
+        if (token.isCurrent() && result?.status !== 'accepted')
           throw new Error('无法打断音箱原回答');
       })(),
       ...(token.restore ? token.members
@@ -135,5 +168,5 @@ export class PlaybackCoordinator {
     token.releaseGuard = undefined;
   }
   busyReason(): string { return this.tokens.size ? 'voice interaction active' : ''; }
-  close(): void { this.invalidate(); }
+  close(): void { this.invalidate(); this.quickInterrupts.clear(); }
 }

@@ -549,6 +549,32 @@ const pageState = {
       }
       await saveConfig({ music_api_model_disabled: Array.from(current) });
     }
+    const audioFormatOptions: SelectOption[] = [
+      { value: "inherit", label: "跟随全局设置" },
+      { value: "mp3_128", label: "128k（音源侧）" },
+      { value: "mp3_320", label: "320k（音源侧）" },
+      { value: "flac", label: "FLAC（音源侧）" },
+      { value: "flac24bit", label: "FLAC 24bit（音源侧）" },
+    ];
+    const audioFormatValues = ["mp3_128", "mp3_320", "flac", "flac24bit"];
+    function audioFormatOf(hardware: string): string {
+      const map = state.config.device_audio_formats || {};
+      const value = map[hardware];
+      return typeof value === "string" && audioFormatValues.includes(value) ? value : "inherit";
+    }
+    async function setAudioFormat(hardware: string, value: string): Promise<void> {
+      const next = { ...(state.config.device_audio_formats || {}) };
+      if (audioFormatValues.includes(value)) {
+        next[hardware] = value as any;
+      } else {
+        delete next[hardware];
+      }
+      try {
+        await saveConfig({ device_audio_formats: next });
+      } catch (error) {
+        notify(messageOf(error), "error");
+      }
+    }
     const bindings = {
       authTab,
       serverChoice,
@@ -617,6 +643,9 @@ const pageState = {
       defaultsMissingFromDevices,
       isMusicApiEnabled,
       toggleMusicApi,
+      audioFormatOptions,
+      audioFormatOf,
+      setAudioFormat,
       SectionCard,
       SettingRow,
       SlButton,
@@ -1378,6 +1407,45 @@ export default function DeviceSettings(props: any) {
               ))}
             </NativeView>
           ) : null}
+          <NativeView className="field-label" style={styleObject("margin-top:18px")}>
+            <text>按型号设置音频格式</text>
+          </NativeView>
+          <NativeView className="field-help">
+            <text>
+              按设备型号覆盖全局「统一转为 MP3」设置，保存后下次下发歌曲生效；同一型号的所有设备共用此设置。
+            </text>
+          </NativeView>
+          <NativeView className="field-help">
+            <text>
+              128k / 320k / FLAC / FLAC 24bit：向音源请求对应质量的播放链接；由音源直接返回对应格式，不经过服务端转码（若所选质量不可用，音源会按自身规则逐级降级）。两台不同型号设备同组播放时会分别获取各自格式的链接。
+            </text>
+          </NativeView>
+          {!vm.musicApiModelRows.length ? (
+            <NativeView className="field-help">
+              <text>
+                尚未识别到任何设备型号，登录并开启设备管理后会出现在这里。
+              </text>
+            </NativeView>
+          ) : null}
+          {renderItems(vm.musicApiModelRows, (row) => (
+            <NativeView key={`format-${row.hardware}`} className="device-check-row">
+              <NativeView className="device-check-copy">
+                <NativeView>
+                  <text>{displayText(row.hardware)} · {displayText(row.deviceName)}</text>
+                </NativeView>
+              </NativeView>
+              <NativeView className="device-audio-format-select">
+                <SlSelect
+                  modelValue={vm.audioFormatOf(row.hardware)}
+                  options={vm.audioFormatOptions}
+                  aria-label={`${row.hardware} 音频格式`}
+                  onUpdateModelValue={($event: any) => {
+                    void vm.setAudioFormat(row.hardware, $event);
+                  }}
+                ></SlSelect>
+              </NativeView>
+            </NativeView>
+          ))}
         </NativeView>
         <SettingRow
           title="播放时保持指示灯"

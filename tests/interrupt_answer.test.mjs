@@ -129,6 +129,28 @@ test('chat takeover sends only the two interrupt rounds through the real Mina cl
   });
 });
 
+test('playback prepare reuses a quick interrupt instead of sending a second pair of stop rounds', async () => {
+  await harness(async h => {
+    const manager = {
+      getPosition: () => 43, getPlaybackRevision: () => 1,
+      isPlaying: () => true, isExternalPlayback: () => false,
+      cancelHourlyResume() {}, reserveForVoiceInteraction() {},
+      setInteractionGuard: () => () => {},
+    };
+    const playback = new PlaybackCoordinator({ get: () => manager }, h.service, { findDeviceGroup: async () => null });
+    const quick = playback.quickInterrupt('a', 'd');
+    const token = playback.token('chat', 'a', 'd');
+    const pending = playback.prepare(token);
+    await flush();
+    assert.deepEqual(actions(h), ['pause', 'stop']);
+    await h.advance(600);
+    await Promise.all([quick, pending]);
+    assert.deepEqual(actions(h), ['pause', 'stop', 'pause', 'stop']);
+    assert.equal(token.isCurrent(), true);
+    playback.close();
+  });
+});
+
 test('interrupt sends exactly two stop rounds, waits 600ms after the first acknowledgment, and responds after the second', async () => {
   await harness(async h => {
     const firstStop = deferred();
@@ -585,3 +607,24 @@ test('TTS endpoint reports unconfirmed delivery and does not repeat a 3012 comma
     assert.deepEqual(actions(h), ['text_to_speech']);
   });
 });
+
+test('quickInterrupt does not emit onControl (would invalidate the voice request that issued it)', async () => {
+  let currentArg
+  let notified = 0
+  const devices = {
+    setOnControl() {},
+    notifyControl() { notified++ },
+    interruptAnswer(account, device, current) {
+      currentArg = current
+      if (!current) notified++
+      return Promise.resolve({ status: 'accepted', stop_rounds: 2 })
+    },
+  }
+  const playback = new PlaybackCoordinator({ get: () => null }, devices, { findDeviceGroup: async () => null })
+  const result = await playback.quickInterrupt('a', 'd')
+  assert.deepEqual(result, { status: 'accepted', stop_rounds: 2 })
+  assert.equal(typeof currentArg, 'function')
+  assert.equal(currentArg(), true)
+  assert.equal(notified, 0)
+  playback.close()
+})

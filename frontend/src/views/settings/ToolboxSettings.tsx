@@ -178,7 +178,6 @@ export default function ToolboxSettings(props: any) {
               icon="refresh"
               disabled={
                 vm.state.refreshing ||
-                vm.state.loading ||
                 vm.state.configSaving ||
                 vm.state.configSaveState === 'error'
               }

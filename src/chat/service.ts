@@ -1,7 +1,8 @@
 import type { ConfigManager } from '../config/manager';
 import { AIClient } from '../ai/client';
 import { ChatMemoryService } from './memory';
-import { SpeechService } from './speech';
+import { SpeechService, createSpeechStreamSource } from './speech';
+import type { SpeechResult, SpeechStreamSource } from './speech';
 import type { PlaybackCoordinator, InteractionToken } from '../playback/coordinator';
 import { chatConnection, chatScope } from './types';
 import type { ChatConfig, ChatPhase, ChatStatus, ChatTurn } from './types';
@@ -120,6 +121,8 @@ export class AIChatService {
       const started = Date.now();
       let generating: Promise<string> | undefined;
       let generated = false;
+      const streamingSpeech = task.speak && typeof (this.speech as { speakStream?: unknown }).speakStream === 'function';
+      const stream = streamingSpeech ? createSpeechStreamSource() : null;
       const startGeneration = () => {
         if (generating || !current()) return;
         generating = (async () => {
@@ -133,6 +136,7 @@ export class AIChatService {
               if (!current()) return;
               if (!task.turn.assistant) songloft.log.info(`[AIChat] task=${task.turn.id} first_content_ms=${Date.now() - started}`);
               task.turn.assistant = text;
+              stream?.push(text);
               if (Date.now() - (task.lastProgress || 0) >= 200) {
                 task.lastProgress = Date.now(); this.publish(task, task.turn.phase);
               } else if (!task.progressTimer) {
@@ -155,28 +159,66 @@ export class AIChatService {
       if (!current()) return;
       this.publish(task, 'generating');
       startGeneration();
-      // SSE updates the page only. Native TTS waits for the complete answer.
       // 接管期间模型已经答完时跳过等待提示：它的可闻窗口只会把回答再推迟三秒（#119）。
       const waiting = task.speak && task.config.waiting_feedback && !generated;
-      const [answer] = await Promise.allSettled([
-        generating!,
-        waiting ? this.speech.acknowledge(task.token, current) : Promise.resolve(),
-      ]);
-      if (answer.status === 'rejected')
-        throw answer.reason;
-      task.turn.assistant = answer.value;
-      if (!current())
-        return;
-      if (task.speak) {
-        songloft.log.info(`[AIChat] task=${task.turn.id} speech_dispatch_ms=${Date.now() - started}`);
-        this.publish(task, 'speaking');
-        const result = await this.speech.speak(task.turn.assistant, task.token, current);
+      const ackPromise = waiting ? this.speech.acknowledge(task.token, current) : Promise.resolve();
+      let speechResult: SpeechResult | undefined;
+      if (stream) {
+        // 流式问答：模型生成期间按句切分，首句就绪即开始 TTS，不等完整回答。
+        const generation = generating!.then(
+          value => { task.turn.assistant = value; stream.finish(value); return value; },
+          error => { stream.fail(); throw error; },
+        );
+        const speechPromise = (async (): Promise<SpeechResult> => {
+          await ackPromise;
+          if (!current()) return 'cancelled';
+          let firstSegment = true;
+          const source: SpeechStreamSource = {
+            push: text => stream.push(text),
+            finish: text => stream.finish(text),
+            fail: () => stream.fail(),
+            next: async (cur) => {
+              const text = await stream.next(cur);
+              if (text != null && firstSegment) {
+                firstSegment = false;
+                if (current()) this.publish(task, 'speaking');
+              }
+              return text;
+            },
+          };
+          return await this.speech.speakStream(source, task.token, current);
+        })();
+        const [answer, spoken] = await Promise.allSettled([generation, speechPromise]);
+        if (answer.status === 'rejected')
+          throw answer.reason;
+        task.turn.assistant = answer.value;
         if (!current())
           return;
-        if (result !== 'completed') {
+        if (task.speak) {
+          songloft.log.info(`[AIChat] task=${task.turn.id} speech_dispatch_ms=${Date.now() - started}`);
+          speechResult = spoken.status === 'fulfilled' ? spoken.value : 'failed';
+        }
+      } else {
+        // 非流式（或测试替身）：保留完整回答后再 TTS 的既有行为。
+        const [answer] = await Promise.allSettled([generating!, ackPromise]);
+        if (answer.status === 'rejected')
+          throw answer.reason;
+        task.turn.assistant = answer.value;
+        if (!current())
+          return;
+        if (task.speak) {
+          songloft.log.info(`[AIChat] task=${task.turn.id} speech_dispatch_ms=${Date.now() - started}`);
+          this.publish(task, 'speaking');
+          speechResult = await this.speech.speak(task.turn.assistant, task.token, current);
+        }
+      }
+      if (task.speak) {
+        if (!current())
+          return;
+        if (speechResult !== 'completed') {
           finishing = true;
           await this.playback.finish(task.token, false);
-          this.publish(task, result === 'unknown' ? 'unknown' : 'failed', '播报未确认完成，请手动恢复音乐');
+          this.publish(task, speechResult === 'unknown' ? 'unknown' : 'failed', '播报未确认完成，请手动恢复音乐');
           return;
         }
         this.publish(task, 'resuming');

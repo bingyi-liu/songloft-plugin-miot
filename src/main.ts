@@ -42,6 +42,8 @@ import { registerIndexingHandlers } from './handlers/indexing';
 import { registerMemoryHandlers } from './handlers/memory';
 import { registerLyricHandlers } from './handlers/lyric';
 import { registerGroupHandlers } from './handlers/group';
+import { registerDiscoverHandlers } from './handlers/discover';
+import { registerCastHandlers } from './handlers/cast';
 import { registerProgressGroupHandlers } from './handlers/progress_group';
 import { registerSearchProviderComm } from './handlers/search_registry';
 import { setHostBaseUrl } from './utils/http';
@@ -241,6 +243,7 @@ async function onInit(): Promise<void> {
     accountManager,
     voiceEngine,
     voiceDispatcher,
+    () => { void remoteCallerIntercom?.warmup(); },
   );
   registerChatHandlers(router, configManager, aiChat, (config) =>
     conversationMonitor.setChatEnabled(config.enabled),
@@ -249,6 +252,8 @@ async function onInit(): Promise<void> {
   registerMemoryHandlers(router, memoryService, configManager);
   registerLyricHandlers(router);
   registerGroupHandlers(router, configManager, playlistManagerMap);
+  registerDiscoverHandlers(router, playlistManagerMap, configManager);
+  registerCastHandlers(router, playlistManagerMap, configManager);
   registerProgressGroupHandlers(router, configManager);
   registerMediaPlayerHandlers(
     router, accountManager, configManager, playlistManagerMap, minaService, groupCoordinator,
@@ -290,8 +295,13 @@ async function onInit(): Promise<void> {
     (accountId, deviceId, text) => minaService.textToSpeech(accountId, deviceId, text),
     () => configManager.getVoiceCommands(),
   );
-  conversationMonitor.registerCallback('voice_engine', async (msg) => {
-    if (await remoteCallerIntercom.handle(msg)) return;
+  // 预热对讲口令后，正常语音消息同步提交给调度器，不再等待对讲口令的存储读取。
+  await remoteCallerIntercom.warmup();
+  conversationMonitor.registerCallback('voice_engine', (msg) => {
+    if (remoteCallerIntercom.ownsMessage(msg)) {
+      void remoteCallerIntercom.handle(msg);
+      return;
+    }
     voiceDispatcher.submit(msg);
   });
 

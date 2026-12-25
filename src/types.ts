@@ -165,6 +165,9 @@ export interface SearchProviderRegistration {
   icon?: string;       // 可选图标
 }
 
+/** 按设备型号覆盖的音频格式偏好 */
+export type DeviceAudioFormat = 'inherit' | 'mp3_128' | 'mp3_320' | 'flac' | 'flac24bit';
+
 /** 插件全局配置 */
 export interface PluginConfig {
   version: string;
@@ -177,6 +180,8 @@ export interface PluginConfig {
   scheduled_tasks_enabled: boolean;
   force_mp3: boolean;
   radio_force_mp3: boolean; // 电台转码：部分音箱无法解码 AAC/HE-AAC 或不支持 HLS 电台，开启后电台流服务端实时转码为 MP3
+  /** 按硬件型号指定播放格式（如 L05C: 'mp3_320', L17A: 'flac'）；未配置的型号跟随全局设置 */
+  device_audio_formats?: Record<string, DeviceAudioFormat>;
   volume_normalize: boolean; // 音量均衡：启用 EBU R128 loudnorm 滤镜统一歌曲音量（songloft-org/songloft#315）
   song_transition_offset: number; // 切歌偏移（秒）：负数提前切歌，正数推后切歌（songloft-org/songloft#315）
   external_search_enabled: boolean; // 是否启用外部搜索（全局总开关）
